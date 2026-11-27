@@ -12,6 +12,12 @@ by the pole tip while it was pumping.](docs/screenshot.png)
 ![Swing-down mid-descent: the same energy law aimed at the bottom instead, the
 cart braking leftward as the pole comes over.](docs/swing-down.png)
 
+A walkthrough of all of this in plain language, with the physics, the controller
+and the filter ported to JavaScript so every figure on the page is a live
+simulation rather than an animation, is in [`docs/explainer.html`](docs/explainer.html).
+Open it in a browser; nothing to build. Each section carries the mathematics
+behind it behind a toggle.
+
 ## Build
 
 Dependencies live in `dependencies/` as git submodules, so clone recursively:

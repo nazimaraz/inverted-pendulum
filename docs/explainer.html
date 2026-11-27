@@ -1,0 +1,1682 @@
+<title>Ters Sarkaç Simülatörü</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<style>
+/* Layout: üst üste dizilmiş laboratuvar tezgahı modülleri. Solda anlatım, sağda canlı cihaz; telefonda alt alta. */
+:root {
+    --bg: #f2f5f8;
+    --surface: #ffffff;
+    --surface-2: #e7ecf2;
+    --ink: #121820;
+    --ink-2: #566471;
+    --ink-3: #8595a3;
+    --line: #cfd8e1;
+    --line-soft: #e2e9f0;
+    --accent: #0b6ead;
+    --accent-soft: #dcebf8;
+    --good: #16734a;
+    --good-soft: #d9efe3;
+    --bad: #b8372a;
+    --bad-soft: #fae0dc;
+    --warn: #9a6b11;
+
+    --font-head: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Lora", Georgia, "Times New Roman", serif;
+    --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+    --rule: 1px solid var(--line);
+    --pad: clamp(1rem, 3.5vw, 2rem);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #0d1318;
+        --surface: #151d25;
+        --surface-2: #1d2730;
+        --ink: #e2e9f0;
+        --ink-2: #94a4b4;
+        --ink-3: #6a7a8a;
+        --line: #2a3744;
+        --line-soft: #202b35;
+        --accent: #4ba6e6;
+        --accent-soft: #15303f;
+        --good: #4cc08a;
+        --good-soft: #143024;
+        --bad: #ef6e5d;
+        --bad-soft: #35191a;
+        --warn: #d9a03c;
+        color-scheme: dark;
+    }
+}
+
+:root[data-theme="dark"] {
+    --bg: #0d1318;
+    --surface: #151d25;
+    --surface-2: #1d2730;
+    --ink: #e2e9f0;
+    --ink-2: #94a4b4;
+    --ink-3: #6a7a8a;
+    --line: #2a3744;
+    --line-soft: #202b35;
+    --accent: #4ba6e6;
+    --accent-soft: #15303f;
+    --good: #4cc08a;
+    --good-soft: #143024;
+    --bad: #ef6e5d;
+    --bad-soft: #35191a;
+    --warn: #d9a03c;
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+}
+
+.band { width: 100%; }
+.band--tint { background: var(--surface-2); border-block: var(--rule); }
+
+.wrap {
+    max-width: 68rem;
+    margin-inline: auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: clamp(2.5rem, 6vw, 4.5rem);
+}
+.wrap--tight { padding-block: clamp(1.75rem, 4vw, 2.75rem); }
+
+h1, h2, h3, .eyebrow, .btn, .stat, th { font-family: var(--font-head); }
+h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.18; letter-spacing: -0.015em; }
+h1 { font-size: clamp(2.1rem, 6.5vw, 3.4rem); font-weight: 700; }
+h2 { font-size: clamp(1.5rem, 3.6vw, 2.05rem); font-weight: 600; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; }
+strong { font-weight: 600; color: var(--ink); }
+em { font-style: italic; }
+
+.eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.lede { font-size: clamp(1.1rem, 2.4vw, 1.3rem); color: var(--ink-2); line-height: 1.6; }
+
+.stack { display: flex; flex-direction: column; gap: 1.1rem; }
+.stack--lg { gap: 1.75rem; }
+.stack--sm { gap: 0.6rem; }
+
+/* Tezgah: anlatım + cihaz */
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
+.bench--rev > .bench__rig { order: -1; }
+@media (max-width: 860px) { .bench { grid-template-columns: minmax(0, 1fr); } .bench--rev > .bench__rig { order: 0; } }
+.bench__text, .bench__rig { min-width: 0; }
+
+.rig {
+    background: var(--surface);
+    border: var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.rig__screen { display: block; width: 100%; background: var(--surface); }
+.rig__bar {
+    display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;
+    padding: 0.6rem 0.7rem;
+    border-top: 1px solid var(--line-soft);
+    background: var(--surface-2);
+}
+.rig__note {
+    padding: 0.55rem 0.75rem 0.7rem;
+    border-top: 1px solid var(--line-soft);
+    font-family: var(--font-data);
+    font-size: 0.74rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+.btn {
+    font-size: 0.78rem; font-weight: 500;
+    padding: 0.38rem 0.7rem;
+    border: var(--rule); border-radius: 4px;
+    background: var(--surface); color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+.btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .btn[aria-pressed="true"], :root:not([data-theme="light"]) .btn[aria-pressed="true"] { color: #08121a; }
+.btn--wide { flex: 1 1 auto; }
+
+.seg { display: flex; gap: 0; border: var(--rule); border-radius: 4px; overflow: hidden; }
+.seg .btn { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg .btn:last-child { border-right: 0; }
+
+.readout { display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; font-family: var(--font-data); font-size: 0.78rem; }
+.readout div { display: flex; gap: 0.4rem; }
+.readout dt { color: var(--ink-3); }
+.readout dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.pill {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    font-family: var(--font-head); font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 0.2rem 0.5rem; border-radius: 3px;
+}
+.pill--good { background: var(--good-soft); color: var(--good); }
+.pill--bad { background: var(--bad-soft); color: var(--bad); }
+.pill--flat { background: var(--surface-2); color: var(--ink-2); }
+
+.aside {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 0.85rem 1rem;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.97rem;
+}
+.aside--bad { border-left-color: var(--bad); background: var(--bad-soft); }
+
+.scroller { overflow-x: auto; border: var(--rule); border-radius: 6px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: right; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+tbody td { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+tbody td:first-child { font-family: var(--font-head); font-weight: 500; }
+tbody tr:last-child td { border-bottom: 0; }
+tr[data-flag="bad"] td { background: var(--bad-soft); }
+tr[data-flag="good"] td { background: var(--good-soft); }
+
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 1rem; font-size: 0.95rem; }
+.kv dt { font-family: var(--font-data); font-size: 0.8rem; color: var(--ink-3); padding-top: 0.2rem; }
+.kv dd { margin: 0; }
+
+.steps { display: grid; gap: 0.9rem; counter-reset: step; }
+.steps > li { list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.85rem; align-items: start; }
+.steps > li::before {
+    counter-increment: step; content: counter(step);
+    font-family: var(--font-data); font-size: 0.78rem; font-weight: 500;
+    width: 1.6rem; height: 1.6rem; display: grid; place-items: center;
+    border: var(--rule); border-radius: 50%; color: var(--accent);
+}
+ul.plain { margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+ul.plain > li { list-style: none; padding-left: 1.1rem; position: relative; }
+ul.plain > li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+code { font-family: var(--font-data); font-size: 0.86em; background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 3px; }
+
+.slab { background: var(--surface); border: var(--rule); border-radius: 6px; padding: clamp(1rem, 3vw, 1.5rem); }
+
+.sliderow { display: grid; gap: 0.35rem; }
+.sliderow label { font-family: var(--font-data); font-size: 0.76rem; color: var(--ink-2); display: flex; justify-content: space-between; gap: 1rem; }
+.sliderow label b { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.bignum { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-size: clamp(1.5rem, 4.5vw, 2rem); line-height: 1.1; }
+.bigrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem 1.5rem; }
+.bigrow .lbl { font-family: var(--font-head); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+
+footer { border-top: var(--rule); }
+footer a { color: var(--accent); }
+
+hr.div { border: 0; border-top: var(--rule); margin: 0; }
+
+/* Üstteki şerit */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: var(--rule); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.topbar__in {
+    max-width: 68rem; margin-inline: auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0.5rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.topbar__name { font-family: var(--font-head); font-weight: 600; font-size: 0.85rem; letter-spacing: -0.01em; }
+.topbar__name span { color: var(--ink-3); font-weight: 400; }
+
+/* Matematik blokları */
+.math { display: none; }
+:root[data-math="on"] .math { display: grid; gap: 0.85rem; }
+.math {
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: clamp(0.85rem, 2.5vw, 1.25rem);
+}
+.math__tag {
+    font-family: var(--font-head); font-size: 0.68rem; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3);
+}
+.math p { font-size: 0.97rem; }
+.math h4 { font-family: var(--font-head); font-size: 0.95rem; font-weight: 600; margin: 0; }
+.eq { overflow-x: auto; overflow-y: hidden; padding-block: 0.15rem; scrollbar-width: thin; }
+.eq-block { display: block; text-align: left; }
+math { font-size: 1.04em; color: var(--ink); }
+.eq:not(:has(math)), .tex-raw { font-family: var(--font-data); font-size: 0.82rem; color: var(--ink-2); white-space: pre-wrap; }
+.sym { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.9rem; font-size: 0.92rem; }
+.sym dt { font-family: var(--font-data); font-size: 0.82rem; color: var(--accent); }
+.sym dd { margin: 0; color: var(--ink-2); }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+i.v { font-family: var(--font-body); font-style: italic; }
+
+@media (max-width: 620px) {
+    math { font-size: 0.9em; }
+    .math p, .math .sym { font-size: 0.92rem; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="topbar">
+    <div class="topbar__in">
+        <span class="topbar__name">Ters Sarkaç <span>· kontrol ve kestirim</span></span>
+        <button class="btn" id="math-toggle" aria-pressed="true">Matematiği gizle</button>
+    </div>
+</div>
+
+<header class="band">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">C++23 · raylib · kontrol &amp; kestirim</span>
+            <h1>Bir çubuğu düşmeden tutmak</h1>
+        </div>
+        <div class="bench">
+            <div class="bench__text stack">
+                <p class="lede">Bir arabanın üstünde, serbestçe dönen bir çubuk var. Çubuk devrilmek istiyor. Arabayı doğru anda doğru yöne sürerek onu yukarıda tutuyoruz.</p>
+                <p>Bu, kontrol mühendisliğinin en bilinen problemi. Sağdaki simülasyon gerçekten çalışıyor: sayfadaki fizik, kontrolcü ve filtre, projenin C++ kodunun aynısının JavaScript'e taşınmış hâli.</p>
+                <p>Ama projenin ilginç kısmı çubuğu tutmak değil. İlginç kısmı şu: <strong>gerçek bir robot, çubuğun açısını bilmez.</strong> Sayfanın ikinci yarısı bunun hakkında.</p>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="sim-hero" height="300"></canvas>
+                    <div class="rig__bar">
+                        <button class="btn" data-act="nudge-left" data-sim="hero">◀ Dürt</button>
+                        <button class="btn" data-act="nudge-right" data-sim="hero">Dürt ▶</button>
+                        <button class="btn" data-act="reset" data-sim="hero">Baştan</button>
+                        <button class="btn btn--wide" data-act="play" data-sim="hero" aria-pressed="true">Duraklat</button>
+                    </div>
+                    <div class="rig__note">Çubuğu dürt, kendini toparlamasını izle. Arabanın hedefini değiştirmek için ekrana dokun.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<hr class="div">
+
+<section class="band">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 1</span>
+            <h2>Neden bu zor bir problem?</h2>
+        </div>
+        <div class="bench bench--rev">
+            <div class="bench__text stack">
+                <p>Avucunun üstünde bir süpürge sapı dengede tutmayı dene. İki şey fark edersin:</p>
+                <ul class="plain">
+                    <li><strong>Sürekli uğraşmak gerekir.</strong> Elini bir an durdurursan sopa düşer. Denge noktası var ama kararsız: en küçük sapma kendi kendini büyütür.</li>
+                    <li><strong>Sopanın gittiği yöne gitmen gerekir.</strong> Sopa sağa yatıyorsa elini sağa götürüp altına girersin. Sezgiye ters gelen taraf şu: sopayı sola doğru düzeltmek için önce sağa gitmelisin.</li>
+                </ul>
+                <p>Bilgisayar da aynı şeyi yapıyor, sadece saniyede 200 kez ve bir avuç yerine bir tekerlekli arabayla.</p>
+                <div class="aside">
+                    <p>Bu problem akademik bir oyuncak değil. Kendi kendine dengede duran iki tekerlekli bir robot — Segway, denge robotu, kameralı bir platform — matematiksel olarak tam olarak budur. Tekerlek araba, gövde çubuktur.</p>
+                </div>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="sim-off" height="260"></canvas>
+                    <div class="rig__bar">
+                        <div class="seg">
+                            <button class="btn" data-act="mode" data-sim="off" data-mode="off" aria-pressed="true">Kontrol kapalı</button>
+                            <button class="btn" data-act="mode" data-sim="off" data-mode="balance" aria-pressed="false">Kontrol açık</button>
+                        </div>
+                        <button class="btn" data-act="reset" data-sim="off">Baştan</button>
+                    </div>
+                    <div class="rig__note">Aynı çubuk, aynı başlangıç. Tek fark kontrolcünün çalışıp çalışmaması.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="math">
+            <span class="math__tag">Matematik · hareket denklemleri</span>
+            <dl class="sym">
+                <dt>M, m</dt><dd>araba ve çubuk kütlesi (1.0 kg, 0.2 kg)</dd>
+                <dt>L, l</dt><dd>çubuk boyu ve ağırlık merkezi uzaklığı, l = L/2 (0.8 m, 0.4 m)</dd>
+                <dt>I<sub>p</sub></dt><dd>pivot etrafındaki atalet momenti, mL²/12 + ml²</dd>
+                <dt>b<sub>c</sub>, b<sub>p</sub></dt><dd>ray ve yatak sürtünmesi</dd>
+                <dt>x, θ</dt><dd>arabanın konumu, çubuğun dikeyden açısı</dd>
+                <dt>F</dt><dd>arabaya uygulanan kuvvet — tek girdi</dd>
+            </dl>
+            <p>İki serbestlik derecesi var, biri girdi. Lagrange'dan çıkan denklemler ivmeler için çözüldüğünde ortak bir payda bırakıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\Delta \;=\; (M+m)\,I_p \;-\; (m\,l\cos\theta)^2" data-display="1">Δ = (M+m)·I_p − (m·l·cosθ)²</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\ddot{x} \;=\; \frac{I_p\left(F - b_c\dot{x} + m l\,\omega^{2}\sin\theta\right) \;-\; m l\cos\theta\left(m g l\sin\theta - b_p\omega\right)}{\Delta}" data-display="1">ẍ = [ I_p(F − b_c·ẋ + m·l·ω²·sinθ) − m·l·cosθ·(m·g·l·sinθ − b_p·ω) ] / Δ</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\dot{\omega} \;=\; \frac{(M+m)\left(m g l\sin\theta - b_p\omega\right) \;-\; m l\cos\theta\left(F - b_c\dot{x} + m l\,\omega^{2}\sin\theta\right)}{\Delta}" data-display="1">ω̇ = [ (M+m)(m·g·l·sinθ − b_p·ω) − m·l·cosθ·(F − b_c·ẋ + m·l·ω²·sinθ) ] / Δ</span></div>
+            <p>Kod bunu <code>derivative()</code> içinde birebir böyle yazıyor ve dört durumu <span class="num">2000 Hz</span>'de RK4 ile entegre ediyor.</p>
+            <h4>Neden bu kadar hızlı karar vermek gerekiyor?</h4>
+            <p>Üst nokta civarında küçük açılar için denklemler doğrusallaşıyor ve çubuk bir kararsız kutba sahip oluyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\lambda \;=\; \sqrt{\frac{(M+m)\,m g l}{\Delta}} \;=\; 4.59\ \mathrm{rad/s}" data-display="1">λ = sqrt((M+m)·m·g·l / Δ) = 4.59 rad/s</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\tau \;=\; \frac{1}{\lambda} \;=\; 0.22\ \mathrm{s}" data-display="1">τ = 1/λ = 0.22 s</span></div>
+            <p>Yani çubuk, kendi hâline bırakıldığında sapmasını her <span class="num">0.22</span> saniyede <i class="v">e</i> katına çıkarıyor. Kontrol döngüsünün <span class="num">200 Hz</span> olması bu sayının yanında rahat bir pay bırakıyor; <span class="num">10 Hz</span>'in altına inince faz payı tükenip çubuk düşüyor.</p>
+            <p style="color:var(--ink-3);font-size:0.9rem">Sayısal doğrulama: sönümsüz plantı sıfır kuvvetle çalıştırıp açının büyüme hızını ölçtüğümüzde <span class="num">4.575 rad/s</span> çıkıyor.</p>
+        </div>
+    </div>
+</section>
+
+<section class="band band--tint">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 2</span>
+            <h2>İki iç içe döngü</h2>
+            <p class="lede">Kontrolcü iki ayrı işi, iki ayrı hızda yapıyor.</p>
+        </div>
+        <div class="bench">
+            <div class="bench__text stack">
+                <div class="stack stack--sm">
+                    <h3>İçteki döngü: açıyı tut</h3>
+                    <p>Saniyede 200 kez çalışır ve tek işi var: çubuk yatıyorsa arabayı o yöne sür, altına gir. Hızlı olması gerekir, çünkü düşmek hızlı olur.</p>
+                </div>
+                <div class="stack stack--sm">
+                    <h3>Dıştaki döngü: arabayı yerinde tut</h3>
+                    <p>Yaklaşık on kat yavaş çalışır. Arabayı istenen yere götürmek için çubuğu <em>kasten</em> birkaç derece yatırır — çünkü arabayı sağa sürmenin tek yolu çubuğu sağa yatırmaktır.</p>
+                </div>
+                <div class="aside">
+                    <p><strong>Araba önce ters yöne gider.</strong> Hedefi sağa taşı ve dikkatle izle: araba ilk anda sola kaçar. Çubuğu sağa yatırmak için altından sola çekmek zorunda. Bu bir hata değil, sistemin doğası — ve kazançları fazla agresif ayarlarsan sistemi kararsız yapan şey tam olarak bu.</p>
+                </div>
+                <p>Alttaki grafik arabanın konumu. Hedef değiştiğinde çizginin ilk yaptığı şeye bak.</p>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="sim-cascade" height="250"></canvas>
+                    <canvas class="rig__screen" id="plot-cascade" height="110" style="border-top:1px solid var(--line-soft)"></canvas>
+                    <div class="rig__bar">
+                        <button class="btn" data-act="target" data-sim="cascade" data-target="-1.0">Hedef: sol</button>
+                        <button class="btn" data-act="target" data-sim="cascade" data-target="0">Orta</button>
+                        <button class="btn" data-act="target" data-sim="cascade" data-target="1.0">Hedef: sağ</button>
+                        <button class="btn" data-act="reset" data-sim="cascade">Baştan</button>
+                    </div>
+                    <div class="rig__note">Üstte düzenek, altta arabanın konumu. Kesikli çizgi hedef.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="math">
+            <span class="math__tag">Matematik · kaskad PID</span>
+            <h4>İçteki döngü</h4>
+            <p>Standart bir PID, <i class="v">hedef − ölçüm</i> hatasını kullanır. Ama sağa yatan çubuğu tutmak için sağa gitmek gerekiyor, yani kuvvet hatanın <em>tersi</em> yönde. Kod bunu kazançları negatif yapmak yerine çıkışı negatifleyerek hâllediyor, böylece kazançlar pozitif kalıp sezgisel anlamını koruyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="F \;=\; -\Big[\,K_p\,e \;+\; K_i\!\int\! e\,d\tau \;-\; K_d\,\dot{\theta}_f\,\Big], \qquad e \;=\; \theta_{\mathrm{ref}} - \theta" data-display="1">F = −[ Kp·e + Ki·∫e dτ − Kd·θ̇_f ],   e = θ_ref − θ</span></div>
+            <p>Türev terimi hatadan değil <em>ölçümden</em> alınıyor (hedef değişince türev sıçraması olmasın diye) ve birinci mertebe bir filtreden geçiyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\dot{\theta}_f[k] \;=\; \dot{\theta}_f[k\!-\!1] \;+\; \alpha\left(\frac{\theta[k]-\theta[k\!-\!1]}{\Delta t} - \dot{\theta}_f[k\!-\!1]\right), \qquad \alpha = \frac{\Delta t}{\tau_f + \Delta t}, \quad \tau_f = \frac{1}{2\pi f_c}" data-display="1">θ̇_f[k] = θ̇_f[k−1] + α·( (θ[k]−θ[k−1])/Δt − θ̇_f[k−1] ),   α = Δt/(τ_f+Δt),  τ_f = 1/(2π f_c)</span></div>
+            <h4>Dıştaki döngü</h4>
+            <p>Sabit bir <i class="v">θ</i> eğimini korumak, arabanın sürekli <i class="v">g</i>·tan θ ivmesi demek. Arabayı sağa götürmenin tek yolu bu yüzden sağa yatırmak:</p>
+            <div class="eq"><span class="eq-block" data-tex="\theta_{\mathrm{ref}} \;=\; \mathrm{sat}\Big(K_p^{x}\,(x_{\mathrm{ref}} - x) + K_i^{x}\!\!\int\!(x_{\mathrm{ref}}-x)\,d\tau - K_d^{x}\,\dot{x}_f,\ \ \pm\,\theta_{\max}\Big)" data-display="1">θ_ref = sat( Kpˣ(x_ref − x) + Kiˣ∫(x_ref−x)dτ − Kdˣ·ẋ_f ,  ±θ_max )</span></div>
+            <p>Doyum sınırı <span class="num">±7°</span>. Dıştaki döngünün bant genişliği içtekinin yaklaşık onda biri; iki döngü birbirine yakın hızda olursa birbirini sürmeye başlarlar.</p>
+            <h4>Arabanın neden önce ters yöne gittiği</h4>
+            <p>Üst nokta civarında doğrusallaştırıp kuvvetten araba konumuna transfer fonksiyonunu çıkarırsak:</p>
+            <div class="eq"><span class="eq-block" data-tex="\frac{X(s)}{F(s)} \;=\; \frac{I_p\,s^{2} \;-\; m g l}{s^{2}\left(\Delta\,s^{2} - (M+m)\,m g l\right)}" data-display="1">X(s)/F(s) = (I_p·s² − m·g·l) / [ s²·(Δ·s² − (M+m)·m·g·l) ]</span></div>
+            <p>Payın kökleri sistemin sıfırları:</p>
+            <div class="eq"><span class="eq-block" data-tex="s \;=\; \pm\sqrt{\frac{m g l}{I_p}} \;=\; \pm\,4.29\ \mathrm{rad/s}" data-display="1">s = ±sqrt(m·g·l / I_p) = ±4.29 rad/s</span></div>
+            <p>Bunlardan biri sağ yarı düzlemde. <strong>Sağ yarı düzlem sıfırı olan her sistem, adım girdisine önce ters yönde cevap verir</strong> — bu bir ayar hatası değil, yapısal bir özellik, ve kapalı çevrim bant genişliğine de üst sınır koyar.</p>
+            <p>Hoş bir denklik: <span class="num">4.29 rad/s</span>, aynı zamanda çubuk <em>aşağıda asılıyken</em> salındığı doğal frekans. Aynı sayı iki yerde birden çıkıyor, ve ikisi de projenin başka bir yerinde işe yarıyor.</p>
+        </div>
+    </div>
+</section>
+
+<section class="band">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 3</span>
+            <h2>Çubuğu aşağıdan yukarı sallamak</h2>
+            <p class="lede">Çubuk aşağıda asılı dururken yukarı nasıl çıkarılır? Doğrudan kaldırmaya çalışarak değil.</p>
+        </div>
+        <div class="bench bench--rev">
+            <div class="bench__text stack">
+                <p>Motor yeterince güçlü değil — çubuğu tek hamlede yukarı fırlatamaz. Salıncakta çocukken yaptığın şeyi yapıyor: her geçişte biraz daha enerji veriyor, genlik büyüyor, sonunda tepeye ulaşıyor.</p>
+                <p>Kontrolcü açıya değil <strong>enerjiye</strong> bakıyor. Çubuğun şu anki enerjisini yukarıda duruyor olsaydı sahip olacağı enerjiyle karşılaştırıyor:</p>
+                <ul class="plain">
+                    <li>Enerji eksikse <strong>pompala</strong> — arabayı çubuğun hareketini destekleyecek yöne sür.</li>
+                    <li>Enerji fazlaysa <strong>frenle</strong> — tersini yap.</li>
+                </ul>
+                <p>Tek bir kural, iki yönde de çalışıyor. Çubuk tepeye yeterince yavaş gelince kontrol PID'e devredilir ve oradan itibaren dengede tutma devralır.</p>
+                <div class="aside">
+                    <p>Aynı kural hedefi değiştirince çubuğu <em>aşağı</em> da indiriyor: enerji hedefini aşağıdaki değere koyuyorsun, formül aynı kalıyor, sadece artık hep enerji söküyor.</p>
+                </div>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="sim-swing" height="300"></canvas>
+                    <div class="rig__bar">
+                        <div class="seg">
+                            <button class="btn" data-act="mode" data-sim="swing" data-mode="swingup" aria-pressed="true">Yukarı salla</button>
+                            <button class="btn" data-act="mode" data-sim="swing" data-mode="swingdown" aria-pressed="false">Aşağı indir</button>
+                        </div>
+                        <button class="btn" data-act="reset" data-sim="swing">Baştan</button>
+                    </div>
+                    <div class="rig__note">Soluk iz çubuğun ucunun geçtiği yol. Enerji çubuğu her geçişte biraz daha yukarı taşıyor.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="math">
+            <span class="math__tag">Matematik · enerji regülasyonu</span>
+            <p>Çubuğun enerjisini üst noktaya göre ölçüyoruz, yani yukarıda dururken sıfır oluyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="E(\theta,\omega) \;=\; \tfrac{1}{2} I_p\,\omega^{2} \;+\; m g l\,(\cos\theta - 1)" data-display="1">E(θ,ω) = ½·I_p·ω² + m·g·l·(cosθ − 1)</span></div>
+            <p>Yukarıda <i class="v">E</i> = 0, aşağıda <i class="v">E</i> = −2<i class="v">mgl</i>. Bunu zamana göre türetip çubuğun denklemini yerine koyunca araba ivmesi tek kontrol girdisi olarak ortaya çıkıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\frac{dE}{dt} \;=\; -\,b_p\,\omega^{2} \;-\; m l\,\omega\cos\theta\;\ddot{x}" data-display="1">dE/dt = −b_p·ω² − m·l·ω·cosθ·ẍ</span></div>
+            <p>İkinci terim işaretini seçebildiğimiz tek terim. Araba ivmesini şöyle komut edersek:</p>
+            <div class="eq"><span class="eq-block" data-tex="\ddot{x} \;=\; k\,(E - E^{*})\,\mathrm{sgn}\!\left(\omega\cos\theta\right)" data-display="1">ẍ = k·(E − E*)·sgn(ω·cosθ)</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\Rightarrow\quad \frac{dE}{dt} \;=\; -\,b_p\,\omega^{2} \;-\; m l\,k\,(E - E^{*})\,\left|\omega\cos\theta\right|" data-display="1">⇒  dE/dt = −b_p·ω² − m·l·k·(E − E*)·|ω·cosθ|</span></div>
+            <p>İkinci terim her zaman <i class="v">E</i> − <i class="v">E*</i>'nin tersi işaretli. Enerji eksikse pompalıyor, fazlaysa frenliyor — <strong>tek kural, iki yön</strong>. Yukarı sallamak için <i class="v">E*</i> = 0, aşağı indirmek için <i class="v">E*</i> = −2<i class="v">mgl</i>; aşağı inerken hata hep pozitif olduğundan aynı ifade yalnızca enerji söküyor.</p>
+
+            <h4>Kolayca yanlış yapılan kısım: ivmeyi kuvvete çevirmek</h4>
+            <p>Enerji kuralı bir <em>ivme</em> istiyor, motor ise <em>kuvvet</em> alıyor. Akla gelen çeviri yanlış:</p>
+            <div class="eq"><span class="eq-block" data-tex="F \;=\; (M+m)\,\ddot{x} \qquad \text{\small (yanlış: çubuğun arabaya tepkisini yok sayıyor)}" data-display="1">F = (M+m)·ẍ    (yanlış)</span></div>
+            <p>Doğrusu araba denklemini tam tersine çözmek:</p>
+            <div class="eq"><span class="eq-block" data-tex="F \;=\; \frac{\Delta}{I_p}\,\ddot{x} \;+\; \frac{m l\cos\theta}{I_p}\left(m g l\sin\theta - b_p\omega\right) \;-\; m l\,\omega^{2}\sin\theta \;+\; b_c\,\dot{x}" data-display="1">F = (Δ/I_p)·ẍ + (m·l·cosθ/I_p)·(m·g·l·sinθ − b_p·ω) − m·l·ω²·sinθ + b_c·ẋ</span></div>
+            <p>Baştaki katsayı arabanın gerçekte sunduğu etkin kütle: <span class="num">Δ/I<sub>p</sub> = 1.05 kg</span>, toplam kütle olan <span class="num">1.20 kg</span> değil. Yanlış çeviri pompalama teriminin işaretini doğru tutar ama genliğini bozar, ve sallanma tepeden onlarca derece aşağıda bir limit çevrimine oturur. Ayar sorunu gibi görünür, değildir.</p>
+
+            <h4>Dipteki sönümleme</h4>
+            <p>Dibe yakın enerji hatası genlik <em>karesiyle</em> küçülüyor, yani enerji kuralının yetkisi sönerken salınım yalnızca doğrusal azalıyor; kendi başına çubuk sonsuza kadar sallanıp durur. Küçük <i class="v">φ</i> sapması için doğrusal bir hız sönümleyici ekliyoruz, <i class="v">ẍ</i> = −<i class="v">k<sub>d</sub></i>·<i class="v">ω</i>:</p>
+            <div class="eq"><span class="eq-block" data-tex="I_p\,\ddot{\varphi} \;+\; \left(b_p + m l\,k_d\right)\dot{\varphi} \;+\; m g l\,\varphi \;=\; 0" data-display="1">I_p·φ̈ + (b_p + m·l·k_d)·φ̇ + m·g·l·φ = 0</span></div>
+            <p>İstenen sönüm oranı <i class="v">ζ</i>'yi tutturmak için kazanç plantın kendisinden çıkıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="k_d \;=\; \frac{2\,\zeta\,\omega_n\,I_p - b_p}{m l}, \qquad \omega_n \;=\; \sqrt{\frac{m g l}{I_p}} \;=\; 4.29\ \mathrm{rad/s}" data-display="1">k_d = (2·ζ·ω_n·I_p − b_p)/(m·l),   ω_n = sqrt(m·g·l/I_p) = 4.29 rad/s</span></div>
+            <p>Yine <span class="num">4.29 rad/s</span>. Araba dönüş döngüsünün bant genişliği <span class="num">1.1 rad/s</span> olarak yazılmış olması tesadüf değil: bu frekansa yaklaşırsa ikisi kilitlenip hiç durmayan bir limit çevrimi oluşturuyor.</p>
+        </div>
+    </div>
+</section>
+
+<section class="band band--tint">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 4 · asıl mesele</span>
+            <h2>Robot ne görüyor?</h2>
+            <p class="lede">Buraya kadar her şey, kontrolcünün çubuğun açısını ve arabanın hızını tam olarak bildiğini varsaydı. Gerçek bir robotta bunların hiçbiri yoktur.</p>
+        </div>
+
+        <div class="bench">
+            <div class="bench__text stack">
+                <p>Simülasyon bu sayıları bedava verir. Çalışan bir simülasyonun hâlâ yanıltıcı olabilmesinin en büyük sebebi de bu. Donanımda elinde olan şey:</p>
+                <div class="slab">
+                    <dl class="kv">
+                        <dt>enkoder</dt><dd>Arabanın konumu, 0.5 mm'lik basamaklarla — sürekli değil, basamaklı.</dd>
+                        <dt>jiroskop</dt><dd>Dönme hızı, üstüne oturmuş bir kayma (<em>bias</em>) ile. Kayma sabit de değil, geziniyor.</dd>
+                        <dt>ivmeölçer</dt><dd>Bir açı <em>değeri</em> değil. Aşağısının ne tarafta olduğuna dair gürültülü bir tahmin.</dd>
+                    </dl>
+                </div>
+                <p><strong>Hız sinyali hiç yok.</strong> Temiz bir açı da yok. Kontrolcünün ihtiyaç duyduğu dört sayıdan hiçbiri doğrudan ölçülemiyor.</p>
+                <p>Sağdaki simülasyonda kontrolcüye ne verildiğini değiştirebilirsin. Üçüncü seçenek — <em>ham sensör</em> — gerçek bir robotun sensörlerini doğrudan kontrolcüye bağlamak demek. Dene.</p>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="sim-sense" height="260"></canvas>
+                    <canvas class="rig__screen" id="plot-sense" height="110" style="border-top:1px solid var(--line-soft)"></canvas>
+                    <div class="rig__bar">
+                        <div class="seg">
+                            <button class="btn" data-act="feedback" data-sim="sense" data-feedback="truth" aria-pressed="false">Gerçek durum</button>
+                            <button class="btn" data-act="feedback" data-sim="sense" data-feedback="ekf" aria-pressed="true">Filtre</button>
+                            <button class="btn" data-act="feedback" data-sim="sense" data-feedback="raw" aria-pressed="false">Ham sensör</button>
+                        </div>
+                        <button class="btn" data-act="reset" data-sim="sense">Baştan</button>
+                    </div>
+                    <div class="rig__note" id="note-sense">Altta açı hatası: kontrolcünün gördüğü açı eksi gerçek açı.</div>
+                </div>
+            </div>
+        </div>
+
+        <hr class="div">
+
+        <div class="bench bench--rev">
+            <div class="bench__text stack">
+                <div class="stack stack--sm">
+                    <h3>Ve ham sensör gürültüden düşmüyor</h3>
+                    <p>Beklenen cevap "gürültü yüzünden" olurdu. Değil. Jiroskopun kaymasını tamamen sıfıra çektiğimizde de aynı şekilde, aynı anda düşüyor.</p>
+                </div>
+                <p>Ölümcül olan parça ivmeölçer. Çünkü <strong>ivmeölçer eğim ölçmez.</strong> Özgül kuvvet ölçer, ve açı "aşağı"nın ne tarafta olduğundan çıkarılır. Araba ivmelenirken bu çıkarım bozulur.</p>
+                <p>Sağdaki kaydırıcıyı oynat: çubuk sabit dururken sadece arabayı ivmelendir, ve ivmeölçerin ne sandığına bak.</p>
+                <div class="aside aside--bad">
+                    <p>Sonuç cebirsel bir döngü: kontrolcünün çıkışı, kendi ölçümünün içine giriyor. Araba ne kadar sert iterse ivmeölçer o kadar az eğim gösteriyor, yani döngü kendi kazancını kısıyor. İşaret dönmüyor — kazanç yaklaşık <strong>yedi kat</strong> çöküyor, ve çubuğu yakalamaya o kalan kazanç yetmiyor.</p>
+                </div>
+                <p>Hiçbir kazanç ayarı bunu düzeltmez. Gereken şey, arabaya ne komut verildiğini <em>bilen</em> bir kestirimci.</p>
+            </div>
+            <div class="bench__rig">
+                <div class="rig">
+                    <canvas class="rig__screen" id="widget-accel" height="250"></canvas>
+                    <div class="rig__bar" style="display:grid; gap:0.7rem">
+                        <div class="sliderow">
+                            <label for="accel-a">Arabanın ivmesi <b id="accel-a-val">0.0 m/s²</b></label>
+                            <input type="range" id="accel-a" min="-12" max="12" step="0.1" value="0">
+                        </div>
+                        <div class="sliderow">
+                            <label for="accel-t">Çubuğun gerçek açısı <b id="accel-t-val">3.0°</b></label>
+                            <input type="range" id="accel-t" min="-15" max="15" step="0.5" value="3">
+                        </div>
+                    </div>
+                    <div class="rig__note">Yerçekimi aşağı, ivmenin tepkisi yana. İvmeölçer ikisinin toplamını duyar ve ona "aşağı" der.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="math">
+            <span class="math__tag">Matematik · ivmeölçerin yalanı</span>
+            <p>IMU çubuğun ağırlık merkezinde. Oranın ivmesi arabanınkine, kolun dönmesinden gelen teğetsel ve merkezcil terimler eklenmiş hâli:</p>
+            <div class="eq"><span class="eq-block" data-tex="\mathbf{a}_{\mathrm{IMU}} \;=\; \Big(\ddot{x} + l\,(\dot{\omega}\cos\theta - \omega^{2}\sin\theta),\;\; -\,l\,(\dot{\omega}\sin\theta + \omega^{2}\cos\theta)\Big)" data-display="1">a_IMU = ( ẍ + l(ω̇·cosθ − ω²·sinθ) ,  −l(ω̇·sinθ + ω²·cosθ) )</span></div>
+            <p>Bir ivmeölçer ivme değil <em>özgül kuvvet</em> ölçer: ivme eksi yerçekimi. Gövde eksenlerine ayrıştırıp açıyı çıkarsıyoruz:</p>
+            <div class="eq"><span class="eq-block" data-tex="\mathbf{f} \;=\; \mathbf{a}_{\mathrm{IMU}} + (0,\,g), \qquad \hat{e}_{\parallel} = (\sin\theta,\ \cos\theta), \quad \hat{e}_{\perp} = (\cos\theta,\ -\sin\theta)" data-display="1">f = a_IMU + (0, g),   ê∥ = (sinθ, cosθ),   ê⊥ = (cosθ, −sinθ)</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\theta_{\mathrm{acc}} \;=\; \operatorname{atan2}\!\left(-\,\mathbf{f}\cdot\hat{e}_{\perp},\;\; \mathbf{f}\cdot\hat{e}_{\parallel}\right)" data-display="1">θ_acc = atan2( −f·ê⊥ , f·ê∥ )</span></div>
+            <p>Çubuk o anda dönmüyorken ve açı küçükken bu sadeleşiyor, ve hata açıkça görünüyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\theta_{\mathrm{acc}} \;\approx\; \theta \;-\; \frac{\ddot{x}}{g}" data-display="1">θ_acc ≈ θ − ẍ/g</span></div>
+            <h4>Neden bu, döngüyü öldürüyor</h4>
+            <p>Denge modunda kontrolcü yalnızca <i class="v">x</i> ve <i class="v">θ</i> okuyor — hız ve dönme hızı kuvveti hiç etkilemiyor. Yani ölçülen açı ne kadar bozuksa döngü o kadar bozuk. Kuvvet açıyla orantılı, araba ivmesi de kuvvetle:</p>
+            <div class="eq"><span class="eq-block" data-tex="F \;=\; K_p\,\theta_{\mathrm{acc}} \;=\; K_p\left(\theta - \frac{F}{m_{\mathrm{eff}}\,g}\right) \quad\Longrightarrow\quad F \;=\; \frac{K_p}{\,1 + \dfrac{K_p}{m_{\mathrm{eff}}\,g}\,}\;\theta" data-display="1">F = Kp·θ_acc = Kp(θ − F/(m_eff·g))  ⟹  F = Kp·θ / (1 + Kp/(m_eff·g))</span></div>
+            <div class="eq"><span class="eq-block" data-tex="1 + \frac{K_p}{m_{\mathrm{eff}}\,g} \;=\; 1 + \frac{62}{1.05 \times 9.81} \;=\; 7.0" data-display="1">1 + Kp/(m_eff·g) = 1 + 62/(1.05·9.81) = 7.0</span></div>
+            <p><strong>İşaret dönmüyor.</strong> Olan şey, etkin orantı kazancının yediye bölünmesi. Ve bu tek başına ölümcül: sensörü tamamen temizleyip sadece <i class="v">K<sub>p</sub></i>'yi yedi kat küçülttüğümüzde çubuk yine düşüyor.</p>
+            <div class="scroller" style="margin-block:0.3rem">
+                <table>
+                    <thead><tr><th>ham yoldan neyi düzeltirsek</th><th>sonuç</th></tr></thead>
+                    <tbody>
+                        <tr data-flag="bad"><td>hiçbiri — saf ham sensör</td><td>düştü, 0.46 s</td></tr>
+                        <tr data-flag="good"><td>yalnızca ivmeölçer bozulması</td><td>ayakta kaldı, 1.68° RMS</td></tr>
+                        <tr data-flag="bad"><td>yalnızca araba hızı</td><td>düştü, 0.47 s</td></tr>
+                        <tr data-flag="bad"><td>yalnızca jiroskop</td><td>düştü, 0.46 s</td></tr>
+                        <tr data-flag="bad"><td>yalnızca enkoder</td><td>düştü, 0.46 s</td></tr>
+                        <tr data-flag="bad"><td>temiz sensör ama K<sub>p</sub> yedi kat küçük</td><td>düştü, 4.01 s</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>Son iki satır mekanizmayı ikiye ayırıyor. Orantı yolundaki kazanç çöküşü çubuğu <em>eninde sonunda</em> düşürüyor (4 saniye). Yarım saniyeye indiren şey türev terimi: <i class="v">K<sub>d</sub></i> aynı bozuk sinyali türetiyor, ve <i class="v">ẍ</i> hızla değiştiği için bu yol hem sönümlemeyi bozuyor hem gürültüyü büyütüyor. Türev terimini gerçek açıdan beslediğimizde düşüş 0.46 saniyeden 6.9 saniyeye çıkıyor.</p>
+            <h4>Ve kazancı büyütmek kurtarmıyor</h4>
+            <p>Akla gelen ilk çözüm, yedi kat kaybı <i class="v">K<sub>p</sub></i>'yi büyüterek telafi etmek. Ama bölen de <i class="v">K<sub>p</sub></i>'ye bağlı, yani etkin kazanç bir tavana doyuyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\lim_{K_p \to \infty} \frac{K_p}{1 + \dfrac{K_p}{m_{\mathrm{eff}}\,g}} \;=\; m_{\mathrm{eff}}\,g \;=\; 10.30\ \mathrm{N/rad}" data-display="1">lim(Kp→∞) Kp/(1 + Kp/(m_eff·g)) = m_eff·g = 10.30 N/rad</span></div>
+            <p>Ne yazarsan yaz, döngünün görebileceği en yüksek orantı kazancı <span class="num">10.30</span>. <i class="v">K<sub>p</sub></i> = 10 000 bile <span class="num">10.29</span> veriyor.</p>
+            <div class="scroller" style="margin-block:0.3rem">
+                <table>
+                    <thead><tr><th>temiz sensör, K<sub>p</sub></th><th>sonuç</th></tr></thead>
+                    <tbody>
+                        <tr data-flag="bad"><td>10.30 — tavanın tam kendisi</td><td>düştü, 3.82 s</td></tr>
+                        <tr data-flag="good"><td>14</td><td>ayakta, 13.1° RMS</td></tr>
+                        <tr data-flag="good"><td>62 — projenin ayarı</td><td>ayakta, 2.1° RMS</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p><strong>Çubuğun ihtiyacı tavanın üstünde.</strong> Döngü ayakta kalmak için yaklaşık 14 N/rad istiyor, ivmeölçer yolu ise 10.3'ün üstüne çıkmasına izin vermiyor. Aradaki boşluk ayarla kapanmıyor — çünkü sorun kazancın yanlış seçilmesi değil, sensörün döngünün <em>dışında</em> değil <em>içinde</em> olması. Buradan çıkışın tek yolu, arabaya ne komut verildiğini bilen ve bozulmayı önceden hesaplayan bir kestirimci.</p>
+            <p style="color:var(--ink-3);font-size:0.9rem">Hepsi aynı simülasyon motoruyla, tek tek izole edilerek ölçüldü.</p>
+        </div>
+    </div>
+</section>
+
+<section class="band">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 5</span>
+            <h2>Kalman filtresi ne yapıyor?</h2>
+            <p class="lede">Hiçbir sensöre tam güvenmiyor. Her birine ne kadar güveneceğini hesaplıyor.</p>
+        </div>
+
+        <div class="bench">
+            <div class="bench__text stack">
+                <p>Fikir sade. Saniyede 200 kez, üç adım:</p>
+                <ol class="steps">
+                    <li>
+                        <div class="stack stack--sm">
+                            <h3>Tahmin et</h3>
+                            <p>"Durum buydu, arabaya şu kuvveti verdim, fizik kurallarına göre şimdi şurada olmalı." Filtre bunun için sistemin <em>kendi fizik denklemlerini</em> çalıştırıyor — üst nokta civarında basitleştirilmiş bir yaklaşımı değil. Bu yüzden çubuk aşağıda sallanırken de çalışıyor.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="stack stack--sm">
+                            <h3>Ölç</h3>
+                            <p>Sensörler ne diyor? Ve daha önemlisi: tahmin doğruysa sensörlerin <em>ne demesi gerekirdi?</em> İvmeölçer için bu hesap, arabanın ivmesinin ölçümü nasıl bozduğunu da içeriyor — filtre kuvveti bildiği için bozulmayı önceden hesaplayabiliyor. Aldatılmak yerine.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="stack stack--sm">
+                            <h3>Güvene göre karıştır</h3>
+                            <p>Tahmin ile ölçüm arasındaki farkı, hangisine ne kadar güvendiğine göre paylaştırıyor. Filtre kendi belirsizliğini de takip ediyor, yani bu ağırlıklar sabit değil — her döngüde yeniden hesaplanıyor.</p>
+                        </div>
+                    </li>
+                </ol>
+                <div class="aside">
+                    <p><strong>Jiroskopun kayması bir tahmin değişkeni.</strong> Kalibrasyon sabiti değil. Enkoder ve ivmeölçer mutlak referans verir, jiroskop vermez; kaymayı hızla birlikte tahmin etmek ikisini ayırt edilebilir kılıyor. Bu tek değişkeni silmek — başka hiçbir şeyi değiştirmeden — açı hatasını <strong>0.19°'den 4.67°'ye</strong> çıkarıyor. 25 kat.</p>
+                </div>
+            </div>
+            <div class="bench__rig stack">
+                <div class="slab stack">
+                    <div class="stack stack--sm">
+                        <span class="eyebrow">Filtrenin tahmin ettiği 5 sayı</span>
+                        <dl class="kv">
+                            <dt>x</dt><dd>arabanın konumu</dd>
+                            <dt>v</dt><dd>arabanın hızı — hiç ölçülmüyor</dd>
+                            <dt>θ</dt><dd>çubuğun açısı</dd>
+                            <dt>ω</dt><dd>çubuğun dönme hızı</dd>
+                            <dt>b</dt><dd>jiroskopun kayması</dd>
+                        </dl>
+                    </div>
+                    <hr class="div">
+                    <p style="font-size:0.95rem">İki tasarım kararı daha: düzeltmeler sensörler <em>tek tek</em> uygulanıyor, bu yüzden filtrede hiçbir matris tersi yok — hepsi 5×5 bir dizi ve üç döngü, hiçbir lineer cebir kütüphanesi gerekmiyor. Ve türev matrisi fizik adımının kendisinden sayısal olarak alınıyor, yani plant değişirse filtre sessizce geçersizleşmiyor.</p>
+                </div>
+                <div class="slab stack stack--sm">
+                    <span class="eyebrow">Jiroskop kayması, canlı</span>
+                    <canvas id="plot-bias" height="130" style="display:block;width:100%"></canvas>
+                    <p style="font-size:0.9rem;color:var(--ink-2)">Filtre kaymanın sıfır olduğunu sanarak başlıyor. Gerçek değer 2.5°/s. Mutlak referansı olan diğer iki sensörle çeliştiği için farkı birkaç saniyede buluyor.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="math">
+            <span class="math__tag">Matematik · genişletilmiş Kalman filtresi</span>
+            <div class="eq"><span class="eq-block" data-tex="\hat{\mathbf{x}} \;=\; \begin{bmatrix} x & v & \theta & \omega & b \end{bmatrix}^{\mathsf{T}}, \qquad P \in \mathbb{R}^{5\times 5}" data-display="1">x̂ = [ x  v  θ  ω  b ]ᵀ,   P : 5×5 kovaryans</span></div>
+            <h4>1 · Tahmin</h4>
+            <p>Durumu plantın <em>kendi</em> RK4 adımıyla ileri taşıyor. Üst nokta civarına doğrusallaştırılmış bir model değil, bu yüzden tam bir sallanma boyunca geçerli kalıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="\hat{\mathbf{x}}^{-} \;=\; f\!\left(\hat{\mathbf{x}},\,u\right), \qquad P^{-} \;=\; F\,P\,F^{\mathsf{T}} \;+\; Q, \qquad F \;=\; \left.\frac{\partial f}{\partial \mathbf{x}}\right|_{\hat{\mathbf{x}}}" data-display="1">x̂⁻ = f(x̂, u),   P⁻ = F·P·Fᵀ + Q,   F = ∂f/∂x | x̂</span></div>
+            <p><i class="v">F</i> elle türetilmiyor; aynı <i class="v">f</i> fonksiyonundan merkezi farkla alınıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="F_{ij} \;\approx\; \frac{f_i(\hat{\mathbf{x}} + h\,\mathbf{e}_j,\,u) \;-\; f_i(\hat{\mathbf{x}} - h\,\mathbf{e}_j,\,u)}{2h}" data-display="1">F_ij ≈ [ f_i(x̂ + h·e_j, u) − f_i(x̂ − h·e_j, u) ] / (2h)</span></div>
+            <p>Döngü başına sekiz fazladan entegrasyon — 200 Hz'de hiçbir şey. Karşılığında plant değiştiğinde filtre sessizce geçersizleşmiyor.</p>
+            <p><i class="v">Q</i>, modelin bilmediği ivmenin bir adım boyunca integrali olarak kuruluyor; köşegen bir tahmin değil, bu yüzden konum ve hız belirsizlikleri ilişkili kalıyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="Q_{x,v} \;=\; \sigma_a^{2}\begin{bmatrix} \Delta t^{4}/4 & \Delta t^{3}/2 \\[2pt] \Delta t^{3}/2 & \Delta t^{2}\end{bmatrix}, \qquad Q_{bb} \;=\; \sigma_b^{2}\,\Delta t" data-display="1">Q_xv = σa²·[ Δt⁴/4   Δt³/2 ; Δt³/2   Δt² ],   Q_bb = σb²·Δt</span></div>
+            <h4>2 · Düzeltme, sensör sensör</h4>
+            <p>Üç sensör aynı anda değil, teker teker uygulanıyor. Her biri skaler olduğu için inovasyon kovaryansı da skaler — <strong>filtrede hiçbir matris tersi yok</strong>, ve farklı hızlarda gelen sensörler özel durum gerektirmiyor:</p>
+            <div class="eq"><span class="eq-block" data-tex="y \;=\; z - h(\hat{\mathbf{x}}), \qquad S \;=\; \mathbf{h}\,P\,\mathbf{h}^{\mathsf{T}} + R, \qquad K \;=\; \frac{P\,\mathbf{h}^{\mathsf{T}}}{S}" data-display="1">y = z − h(x̂),   S = h·P·hᵀ + R,   K = P·hᵀ / S</span></div>
+            <div class="eq"><span class="eq-block" data-tex="\hat{\mathbf{x}} \leftarrow \hat{\mathbf{x}} + K\,y, \qquad P \leftarrow P - K\,(\mathbf{h}\,P)" data-display="1">x̂ ← x̂ + K·y,   P ← P − K·(h·P)</span></div>
+            <p>Ölçüm modelleri:</p>
+            <div class="eq"><span class="eq-block" data-tex="h_{\mathrm{enk}} = x, \qquad h_{\mathrm{jiro}} = \omega + b, \qquad h_{\mathrm{ivme}} = \theta_{\mathrm{acc}}\!\left(\hat{\mathbf{x}},\,u\right)" data-display="1">h_enk = x,   h_jiro = ω + b,   h_ivme = θ_acc(x̂, u)</span></div>
+            <p>Sonuncusu yukarıdaki ivmeölçer denkleminin <em>tam kendisi</em>. Filtre kuvveti bildiği için bozulmayı önceden hesaplıyor; aldatılmıyor. <i class="v">θ</i> sarılmadan tutuluyor (sallanırken tur sayabilmek için), sensör ise sarılı geliyor, o yüzden yalnızca artık sarılıyor: <i class="v">y</i> = wrap(<i class="v">z</i> − <i class="v">h</i>).</p>
+            <h4>3 · Kayma neden gözlenebilir?</h4>
+            <p>Jiroskop tek başına <i class="v">ω</i> ile <i class="v">b</i>'yi ayıramaz: ikisi ölçüme aynı şekilde giriyor, yani <i class="v">h</i><sub>jiro</sub> satırı tek başına tekil. Ayırt edilebilir olmalarının sebebi diğer iki sensörün <em>mutlak</em> referans vermesi — enkoder <i class="v">x</i>'i, ivmeölçer <i class="v">θ</i>'yı doğrudan görüyor, ve <i class="v">θ</i>'nın zaman içindeki tutarlılığı <i class="v">ω</i>'yı sabitliyor. Geriye kalan fark <i class="v">b</i>'ye düşüyor.</p>
+            <p>Bu yüzden kayma değişkenini silmek açı hatasını 25 kat büyütüyor: fark bir yere gitmek zorunda, ve gidecek yeri kalmayınca <i class="v">θ</i>'ya biniyor.</p>
+        </div>
+    </div>
+</section>
+
+<section class="band band--tint">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 6</span>
+            <h2>Sayılar</h2>
+            <p class="lede">Hepsi projedeki <code>estimator_check</code> programının çıktısı. Başsız çalışıyor, 8 kontrolü var, regresyonda sıfırdan farklı dönüyor.</p>
+        </div>
+
+        <div class="stack">
+            <h3>Dürtülmüş çubuğu 30 saniye dengede tutma</h3>
+            <div class="scroller">
+                <table>
+                    <thead>
+                        <tr><th>kontrolcüye verilen</th><th>ayakta</th><th>RMS açı</th><th>RMS kuvvet</th><th>kayma</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>gerçek durum</td><td>evet</td><td>1.218°</td><td>0.962 N</td><td>0.001 m</td></tr>
+                        <tr data-flag="bad"><td>ham sensör</td><td>düştü</td><td>—</td><td>15.0 N</td><td>−1.199 m</td></tr>
+                        <tr data-flag="bad"><td>ham sensör, kayma yok</td><td>düştü</td><td>—</td><td>15.0 N</td><td>0.109 m</td></tr>
+                        <tr data-flag="good"><td>Kalman filtresi</td><td>evet</td><td>1.417°</td><td>1.249 N</td><td>0.015 m</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="font-size:0.95rem;color:var(--ink-2)">Filtre, hiç ölçüm hatası olmayan mükemmel durumun elde ettiği RMS açının %16 yakınına geliyor — 0.5 mm enkoder basamağı, 0.8° ivmeölçer gürültüsü ve 2.5°/s gezinen jiroskop kaymasıyla.</p>
+        </div>
+
+        <div class="stack">
+            <h3>Aşağıdan yukarı tam bir sallama boyunca</h3>
+            <div class="scroller">
+                <table>
+                    <thead><tr><th>açı hatası</th><th>RMS</th><th>en kötü an</th></tr></thead>
+                    <tbody>
+                        <tr data-flag="bad"><td>ham ivmeölçer</td><td>14.174°</td><td>90.801°</td></tr>
+                        <tr data-flag="good"><td>Kalman filtresi</td><td>0.184°</td><td>1.174°</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="font-size:0.95rem;color:var(--ink-2)">İkisi de aynı ivmeölçeri kullanıyor. Aradaki fark, kuvveti bilip bozulmayı hesaplamak ile bilmemek arasındaki fark.</p>
+        </div>
+
+        <div class="slab bigrow">
+            <div><div class="bignum" style="color:var(--good)">0.35°/s</div><div class="lbl">20 s sonra kayma hatası</div></div>
+            <div><div class="bignum">25×</div><div class="lbl">kayma değişkenini silmenin bedeli</div></div>
+            <div><div class="bignum">200 Hz</div><div class="lbl">kontrol ve kestirim hızı</div></div>
+            <div><div class="bignum">0</div><div class="lbl">filtredeki matris tersi</div></div>
+        </div>
+    </div>
+</section>
+
+<section class="band">
+    <div class="wrap stack stack--lg">
+        <div class="stack stack--sm">
+            <span class="eyebrow">Bölüm 7</span>
+            <h2>Neyin üstüne kurulu</h2>
+        </div>
+        <div class="bench">
+            <div class="bench__text stack">
+                <dl class="kv">
+                    <dt>dil</dt><dd>C++23</dd>
+                    <dt>çizim</dt><dd>raylib, arayüz için Dear ImGui</dd>
+                    <dt>fizik</dt><dd>Araba-çubuk denklemleri, RK4 ile 2000 Hz</dd>
+                    <dt>kontrol</dt><dd>İç içe PID + Åström–Furuta enerji regülasyonu</dd>
+                    <dt>kestirim</dt><dd>5 durumlu genişletilmiş Kalman filtresi</dd>
+                    <dt>bağımlılık</dt><dd>Hepsi sabitlenmiş git submodule. Yapılandırma anında hiçbir şey indirilmiyor.</dd>
+                </dl>
+            </div>
+            <div class="bench__rig stack">
+                <div class="slab stack stack--sm">
+                    <span class="eyebrow">Mimari</span>
+                    <p style="font-size:0.95rem"><code>ip::core</code> plantı, kontrolcüyü ve filtreyi tutuyor. Pencere bağımlılığı yok — <code>-DIP_BUILD_GUI=OFF</code> ile grafik yığını olmadan tek başına derleniyor.</p>
+                    <p style="font-size:0.95rem">Kontrolcü ve filtre hiçbir bellek ayırmıyor ve aralarında yalnızca <code>&lt;array&gt;</code>, <code>&lt;algorithm&gt;</code>, <code>&lt;cmath&gt;</code>, <code>&lt;numbers&gt;</code> kullanıyorlar. Bir mikrodenetleyiciye taşınmaları için gereken şekle yakın.</p>
+                </div>
+                <div class="slab stack stack--sm">
+                    <span class="eyebrow">Bu sayfa hakkında</span>
+                    <p style="font-size:0.95rem">Sayfadaki her simülasyon C++ kodundan taşınmış: aynı fizik, aynı PID, aynı enerji kuralı, aynı 5 durumlu filtre. Sadece JavaScript'te ve 1000 Hz fizikle çalışıyor.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="band">
+    <div class="wrap wrap--tight stack stack--sm">
+        <p style="font-size:0.9rem;color:var(--ink-2)">Ters sarkaç simülatörü — kontrol, kestirim ve canlı ayar arayüzü.</p>
+        <p style="font-size:0.82rem;color:var(--ink-3);font-family:var(--font-data)">Sayılar <code>estimator_check</code> çıktısından. Grafiklerdeki eğriler canlı hesaplanıyor.</p>
+    </div>
+</footer>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Fizik, kontrolcü ve filtre: projenin C++ kodundan birebir taşındı. *
+ * ------------------------------------------------------------------ */
+
+const PI = Math.PI;
+const DEG = PI / 180;
+const RAD = 180 / PI;
+
+const wrapPi = (a) => {
+    while (a > PI) a -= 2 * PI;
+    while (a <= -PI) a += 2 * PI;
+    return a;
+};
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const sign1 = (v) => (v < 0 ? -1 : 1);
+const sq = (v) => v * v;
+
+const PLANT = {
+    cartMass: 1.0, poleMass: 0.20, poleLength: 0.80, gravity: 9.81,
+    cartDamping: 0.10, pivotDamping: 0.0005, trackHalf: 1.8, maxForce: 15.0
+};
+const comDist = (p) => 0.5 * p.poleLength;
+const pivotInertia = (p) => p.poleMass * sq(p.poleLength) / 12 + p.poleMass * sq(comDist(p));
+const hangingEnergy = (p) => -2 * p.poleMass * p.gravity * comDist(p);
+
+function derivative(s, p, force) {
+    const m = p.poleMass, l = comDist(p), M = p.cartMass + m, I = pivotInertia(p);
+    const st = Math.sin(s.theta), ct = Math.cos(s.theta), c = m * l * ct;
+    const rhsCart = force - p.cartDamping * s.v + m * l * st * s.omega * s.omega;
+    const rhsPole = m * p.gravity * l * st - p.pivotDamping * s.omega;
+    const det = M * I - c * c;
+    return { x: s.v, v: (I * rhsCart - c * rhsPole) / det, theta: s.omega, omega: (M * rhsPole - c * rhsCart) / det };
+}
+
+function rk4(s, p, force, dt) {
+    const mix = (a, b, k) => ({ x: a.x + b.x * k, v: a.v + b.v * k, theta: a.theta + b.theta * k, omega: a.omega + b.omega * k });
+    const k1 = derivative(s, p, force);
+    const k2 = derivative(mix(s, k1, dt / 2), p, force);
+    const k3 = derivative(mix(s, k2, dt / 2), p, force);
+    const k4 = derivative(mix(s, k3, dt), p, force);
+    const w = dt / 6;
+    return {
+        x: s.x + w * (k1.x + 2 * k2.x + 2 * k3.x + k4.x),
+        v: s.v + w * (k1.v + 2 * k2.v + 2 * k3.v + k4.v),
+        theta: s.theta + w * (k1.theta + 2 * k2.theta + 2 * k3.theta + k4.theta),
+        omega: s.omega + w * (k1.omega + 2 * k2.omega + 2 * k3.omega + k4.omega)
+    };
+}
+
+function plantStep(s, p, force, dt, disturbance) {
+    const applied = clamp(force, -p.maxForce, p.maxForce) + (disturbance || 0);
+    const next = rk4(s, p, applied, dt);
+    if (next.x > p.trackHalf) { next.x = p.trackHalf; next.v = Math.min(next.v, 0); }
+    else if (next.x < -p.trackHalf) { next.x = -p.trackHalf; next.v = Math.max(next.v, 0); }
+    return next;
+}
+
+const poleEnergy = (s, p) =>
+    0.5 * pivotInertia(p) * sq(s.omega) + p.poleMass * p.gravity * comDist(p) * (Math.cos(s.theta) - 1);
+
+/* İvmeölçerin çıkarsadığı eğim: duyduğu özgül kuvvetin açısı. */
+function accelerometerTilt(s, p, appliedForce) {
+    const l = comDist(p), st = Math.sin(s.theta), ct = Math.cos(s.theta);
+    const d = derivative(s, p, appliedForce);
+    const cent = s.omega * s.omega;
+    const ax = d.v + l * (d.omega * ct - cent * st);
+    const ay = l * (-d.omega * st - cent * ct);
+    const fx = ax, fy = ay + p.gravity;
+    const along = fx * st + fy * ct;
+    const across = fx * ct - fy * st;
+    return Math.atan2(-across, along);
+}
+
+/* ---- PID: türev ölçümden, türeve alçak geçiren, koşullu integral ---- */
+class Pid {
+    constructor() { this.reset(); this.g = { kp: 0, ki: 0, kd: 0, cut: 25 }; this.lim = { min: -Infinity, max: Infinity }; }
+    reset() { this.i = 0; this.d = 0; this.prev = 0; this.has = false; this.tel = { p: 0, i: 0, d: 0, out: 0, sat: false }; }
+    update(setpoint, measurement, dt) {
+        if (dt <= 0) return this.tel.out;
+        const err = setpoint - measurement;
+        const pTerm = this.g.kp * err;
+        if (this.has) {
+            const rate = (measurement - this.prev) / dt;
+            const tau = 1 / (2 * PI * Math.max(this.g.cut, 1e-3));
+            this.d += (dt / (tau + dt)) * (rate - this.d);
+        }
+        this.prev = measurement; this.has = true;
+        const dTerm = -this.g.kd * this.d;
+        const cand = clamp(this.i + this.g.ki * err * dt, this.lim.min, this.lim.max);
+        const unsat = pTerm + cand + dTerm;
+        const pushing = (unsat > this.lim.max && err > 0) || (unsat < this.lim.min && err < 0);
+        if (!pushing) this.i = cand;
+        const committed = pTerm + this.i + dTerm;
+        const out = clamp(committed, this.lim.min, this.lim.max);
+        this.tel = { p: pTerm, i: this.i, d: dTerm, out, sat: committed !== out };
+        return out;
+    }
+}
+
+const CTRL = {
+    angle: { kp: 62.0, ki: 12.0, kd: 8.5, cut: 30.0 },
+    position: { kp: 0.105, ki: 0.012, kd: 0.190, cut: 6.0 },
+    maxLeanDeg: 7.0,
+    swingupGain: 6.0, swingupCentering: 1.6, captureAngleDeg: 18.0, captureRate: 2.6,
+    swingdownGain: 3.5, topplePush: 4.0, toppleConeDeg: 35.0, dampAngleDeg: 20.0,
+    dampRatio: 0.65, cartBandwidth: 1.1, endStop: 16.0, parkedAngleDeg: 2.0, parkedRate: 0.10
+};
+
+class Controller {
+    constructor(p) {
+        this.p = p; this.c = CTRL;
+        this.anglePid = new Pid(); this.posPid = new Pid();
+        this.anglePid.g = { ...this.c.angle }; this.anglePid.lim = { min: -p.maxForce, max: p.maxForce };
+        this.posPid.g = { ...this.c.position };
+        const lean = this.c.maxLeanDeg * DEG;
+        this.posPid.lim = { min: -lean, max: lean };
+        this.reset();
+    }
+    reset() { this.anglePid.reset(); this.posPid.reset(); this.balancing = false; this.phase = "IDLE"; this.toppleDir = 0; }
+
+    energyAccel(s, target, gain) {
+        return gain * (poleEnergy(s, this.p) - target) * sign1(s.omega * Math.cos(s.theta));
+    }
+    accelToForce(s, a) {
+        const p = this.p, m = p.poleMass, l = comDist(p), ml = m * l;
+        const st = Math.sin(s.theta), ct = Math.cos(s.theta), I = pivotInertia(p);
+        const det = (p.cartMass + m) * I - sq(ml * ct);
+        const f = (det / I) * a
+            + (ml * ct / I) * (m * p.gravity * l * st - p.pivotDamping * s.omega)
+            - ml * st * s.omega * s.omega + p.cartDamping * s.v;
+        return clamp(f, -p.maxForce, p.maxForce);
+    }
+    swingUpForce(s) {
+        const pump = this.energyAccel(s, 0, this.c.swingupGain);
+        const gate = 0.5 * (1 - Math.cos(s.theta));
+        const centering = -this.c.swingupCentering * gate * (2 * s.x + 1.2 * s.v);
+        return this.accelToForce(s, pump + centering);
+    }
+    dampingAccel(s) {
+        const p = this.p, m = p.poleMass, l = comDist(p), I = pivotInertia(p);
+        const nat = Math.sqrt(m * p.gravity * l / I);
+        const k = (2 * this.c.dampRatio * nat * I - p.pivotDamping) / (m * l);
+        return -k * s.omega;
+    }
+    swingDownForce(s, xRef) {
+        const fromBottom = PI - Math.abs(wrapPi(s.theta));
+        let brake;
+        if (fromBottom > PI - this.c.toppleConeDeg * DEG) {
+            if (this.toppleDir === 0) this.toppleDir = sign1(xRef - s.x);
+            brake = this.c.topplePush * this.toppleDir;
+        } else if (fromBottom < this.c.dampAngleDeg * DEG) {
+            this.toppleDir = 0; brake = this.dampingAccel(s);
+        } else {
+            this.toppleDir = 0; brake = this.energyAccel(s, hangingEnergy(this.p), this.c.swingdownGain);
+        }
+        const w = this.c.cartBandwidth;
+        const centering = -(w * w * (s.x - xRef) + 2 * w * s.v);
+        const onset = 0.6, reach = Math.abs(s.x) / this.p.trackHalf;
+        let barrier = 0;
+        if (reach > onset) {
+            const side = sign1(s.x), depth = (reach - onset) / (1 - onset);
+            const outward = Math.max(s.v * side, 0);
+            barrier = -side * this.c.endStop * depth * (depth + outward);
+        }
+        return this.accelToForce(s, brake + centering + barrier);
+    }
+
+    update(measured, xRef, dt, mode) {
+        if (mode === "off") { this.reset(); return { force: 0, thetaRef: 0, phase: "KAPALI" }; }
+        const theta = wrapPi(measured.theta);
+
+        if (mode === "swingdown") {
+            const hanging = PI - Math.abs(theta) < this.c.parkedAngleDeg * DEG;
+            const still = Math.abs(measured.omega) < this.c.parkedRate;
+            this.balancing = false;
+            this.phase = hanging && still ? "DURDU" : "İNİYOR";
+            return { force: this.swingDownForce(measured, xRef), thetaRef: 0, phase: this.phase };
+        }
+
+        const capture = this.c.captureAngleDeg * DEG;
+        if (mode === "swingup") {
+            if (!this.balancing) {
+                if (Math.abs(theta) < capture && Math.abs(measured.omega) < this.c.captureRate) {
+                    this.anglePid.reset(); this.posPid.reset(); this.balancing = true;
+                } else {
+                    this.phase = "SALLANIYOR";
+                    return { force: this.swingUpForce(measured), thetaRef: 0, phase: this.phase };
+                }
+            } else if (Math.abs(theta) > 2.5 * capture) {
+                this.balancing = false; this.phase = "SALLANIYOR";
+                return { force: this.swingUpForce(measured), thetaRef: 0, phase: this.phase };
+            }
+        } else {
+            this.balancing = true;
+        }
+
+        const thetaRef = this.posPid.update(xRef, measured.x, dt);
+        const force = -this.anglePid.update(thetaRef, theta, dt);
+        this.phase = "DENGEDE";
+        return { force: clamp(force, -this.p.maxForce, this.p.maxForce), thetaRef, phase: this.phase };
+    }
+}
+
+/* ---- Sensörler: kuantalama, gürültü, gezinen jiroskop kayması ---- */
+const SENSORS = {
+    encoderResMm: 0.5, encoderNoiseMm: 0.3, accelNoiseDeg: 0.8,
+    gyroNoiseDps: 2.0, gyroBiasDps: 2.5, gyroBiasWalkDps: 0.3
+};
+
+function gaussian() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * PI * v);
+}
+
+class SensorRig {
+    constructor(cfg) { this.c = cfg; this.bias = cfg.gyroBiasDps * DEG; }
+    reset() { this.bias = this.c.gyroBiasDps * DEG; }
+    sample(truth, p, appliedForce, dt) {
+        if (this.c.gyroBiasWalkDps > 0) this.bias += gaussian() * this.c.gyroBiasWalkDps * DEG * Math.sqrt(Math.max(dt, 0));
+        let enc = truth.x + gaussian() * this.c.encoderNoiseMm * 1e-3;
+        if (this.c.encoderResMm > 0) { const q = this.c.encoderResMm * 1e-3; enc = Math.round(enc / q) * q; }
+        const tilt = accelerometerTilt(truth, p, appliedForce) + gaussian() * this.c.accelNoiseDeg * DEG;
+        const rate = truth.omega + this.bias + gaussian() * this.c.gyroNoiseDps * DEG;
+        return { encoderX: enc, accelTilt: wrapPi(tilt), gyroRate: rate };
+    }
+}
+
+/* ---- 5 durumlu genişletilmiş Kalman filtresi: [x, v, theta, omega, bias] ---- */
+const EKF_CFG = {
+    estimateBias: true, encoderStdMm: 1.0, accelStdDeg: 1.5, gyroStdDps: 2.5,
+    procAccelStd: 2.0, procAlphaStd: 3.0, biasWalkStdDps: 0.5
+};
+const N = 5;
+const zeros = () => Array.from({ length: N }, () => new Array(N).fill(0));
+const comp = (s, i) => (i === 0 ? s.x : i === 1 ? s.v : i === 2 ? s.theta : s.omega);
+const bump = (s, i, h) => {
+    const o = { ...s };
+    if (i === 0) o.x += h; else if (i === 1) o.v += h; else if (i === 2) o.theta += h; else o.omega += h;
+    return o;
+};
+const diffStep = (v) => 1e-6 * Math.max(1, Math.abs(v));
+const propagate = (s, p, force, dt) => rk4(s, p, force, dt);
+
+class Ekf {
+    constructor(p, cfg) { this.p = p; this.c = cfg; this.mean = [0, 0, 0, 0, 0]; this.P = zeros(); this.tel = {}; }
+    state() { return { x: this.mean[0], v: this.mean[1], theta: this.mean[2], omega: this.mean[3] }; }
+    bias() { return this.mean[4]; }
+
+    reset(guess, biasGuess) {
+        this.mean = [guess.x, guess.v, guess.theta, guess.omega, biasGuess || 0];
+        this.P = zeros();
+        const init = [sq(0.05), sq(0.20), sq(10 * DEG), sq(0.50), sq(5 * DEG)];
+        for (let i = 0; i < N; i++) this.P[i][i] = init[i];
+        this.tel = { tiltDeg: 0, gyroDps: 0, encMm: 0, sigThetaDeg: 0 };
+    }
+
+    predict(force, dt) {
+        const base = this.state();
+        const pred = propagate(base, this.p, force, dt);
+
+        const F = zeros();
+        F[4][4] = 1;
+        for (let j = 0; j < 4; j++) {
+            const h = diffStep(comp(base, j));
+            const up = propagate(bump(base, j, h), this.p, force, dt);
+            const dn = propagate(bump(base, j, -h), this.p, force, dt);
+            for (let i = 0; i < 4; i++) F[i][j] = (comp(up, i) - comp(dn, i)) / (2 * h);
+        }
+
+        const dt2 = dt * dt, dt3 = dt2 * dt, dt4 = dt2 * dt2;
+        const Q = zeros();
+        const av = sq(this.c.procAccelStd);
+        Q[0][0] = av * dt4 / 4; Q[0][1] = Q[1][0] = av * dt3 / 2; Q[1][1] = av * dt2;
+        const alv = sq(this.c.procAlphaStd);
+        Q[2][2] = alv * dt4 / 4; Q[2][3] = Q[3][2] = alv * dt3 / 2; Q[3][3] = alv * dt2;
+        Q[4][4] = this.c.estimateBias ? sq(this.c.biasWalkStdDps * DEG) * dt : 0;
+
+        const FP = zeros();
+        for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) {
+            let s = 0; for (let j = 0; j < N; j++) s += F[i][j] * this.P[j][k]; FP[i][k] = s;
+        }
+        for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) {
+            let s = Q[i][k]; for (let j = 0; j < N; j++) s += FP[i][j] * F[k][j]; this.P[i][k] = s;
+        }
+        this.mean = [pred.x, pred.v, pred.theta, pred.omega, this.mean[4]];
+    }
+
+    correct(h, residual, variance) {
+        const Ph = new Array(N).fill(0);
+        for (let i = 0; i < N; i++) { let s = 0; for (let j = 0; j < N; j++) s += this.P[i][j] * h[j]; Ph[i] = s; }
+        let S = variance;
+        for (let i = 0; i < N; i++) S += h[i] * Ph[i];
+        if (!(S > 0)) return;
+        for (let i = 0; i < N; i++) {
+            const k = Ph[i] / S;
+            this.mean[i] += k * residual;
+            for (let j = 0; j < N; j++) this.P[i][j] -= k * Ph[j];
+        }
+        for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+            const m = 0.5 * (this.P[i][j] + this.P[j][i]); this.P[i][j] = m; this.P[j][i] = m;
+        }
+    }
+
+    update(z, commandedForce, dt) {
+        if (dt <= 0) return;
+        const force = clamp(commandedForce, -this.p.maxForce, this.p.maxForce);
+        this.predict(force, dt);
+
+        let r = z.encoderX - this.mean[0];
+        this.correct([1, 0, 0, 0, 0], r, sq(Math.max(this.c.encoderStdMm, 1e-3) * 1e-3));
+        this.tel.encMm = r * 1e3;
+
+        const eb = this.c.estimateBias;
+        r = z.gyroRate - (this.mean[3] + (eb ? this.mean[4] : 0));
+        this.correct([0, 0, 0, 1, eb ? 1 : 0], r, sq(Math.max(this.c.gyroStdDps, 1e-3) * DEG));
+        this.tel.gyroDps = r * RAD;
+
+        const base = this.state();
+        const predTilt = accelerometerTilt(base, this.p, force);
+        const h = [0, 0, 0, 0, 0];
+        for (let j = 0; j < 4; j++) {
+            const st = diffStep(comp(base, j));
+            const up = accelerometerTilt(bump(base, j, st), this.p, force);
+            const dn = accelerometerTilt(bump(base, j, -st), this.p, force);
+            h[j] = wrapPi(up - dn) / (2 * st);
+        }
+        r = wrapPi(z.accelTilt - predTilt);
+        this.correct(h, r, sq(Math.max(this.c.accelStdDeg, 1e-3) * DEG));
+        this.tel.tiltDeg = r * RAD;
+
+        this.mean[0] = clamp(this.mean[0], -this.p.trackHalf, this.p.trackHalf);
+        this.tel.sigThetaDeg = Math.sqrt(Math.max(this.P[2][2], 0)) * RAD;
+    }
+}
+</script>
+
+<script>
+"use strict";
+/* ---------------- Tema renkleri ---------------- */
+let PAL = null;
+function palette() {
+    if (PAL) return PAL;
+    const cs = getComputedStyle(document.documentElement);
+    const get = (n) => cs.getPropertyValue(n).trim();
+    PAL = {
+        surface: get("--surface"), surface2: get("--surface-2"),
+        ink: get("--ink"), ink2: get("--ink-2"), ink3: get("--ink-3"),
+        line: get("--line"), lineSoft: get("--line-soft"),
+        accent: get("--accent"), good: get("--good"), bad: get("--bad"), warn: get("--warn")
+    };
+    return PAL;
+}
+const dropPalette = () => { PAL = null; };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", dropPalette);
+new MutationObserver(dropPalette).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function fitCanvas(cv) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = cv.clientWidth || 400;
+    // İstenen CSS yüksekliğini bir kez sakla: cv.height'a yazmak height
+    // özniteliğini de değiştirir, onu geri okumak tuvali her karede büyütür.
+    if (!cv.dataset.cssH) cv.dataset.cssH = String(Number(cv.getAttribute("height")) || 240);
+    const h = Number(cv.dataset.cssH);
+    cv.style.height = h + "px";
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+}
+
+/* ---------------- Halka tampon ---------------- */
+class Ring {
+    constructor(n) { this.n = n; this.a = new Float32Array(n); this.head = 0; this.filled = 0; }
+    push(v) { this.a[this.head] = v; this.head = (this.head + 1) % this.n; if (this.filled < this.n) this.filled++; }
+    clear() { this.a.fill(0); this.head = 0; this.filled = 0; }
+    at(i) { return this.a[(this.head - this.filled + i + this.n) % this.n]; }
+    peak(floor) { let m = floor; for (let i = 0; i < this.filled; i++) m = Math.max(m, Math.abs(this.at(i))); return m * 1.15; }
+}
+
+/* ---------------- Simülasyon ---------------- */
+const PRESETS = {
+    hanging: { x: 0, v: 0, theta: PI, omega: 0 },
+    nudged: { x: 0, v: 0, theta: 0.12, omega: 0 },
+    toppling: { x: 0, v: 0, theta: 0.02, omega: 1.5 },
+    balanced: { x: 0, v: 0, theta: 0, omega: 0 }
+};
+const PHYS_HZ = 1000, CTRL_HZ = 200, TRACE_HZ = 100;
+
+class Sim {
+    constructor(opt) {
+        this.o = Object.assign({
+            mode: "balance", feedback: "ekf", preset: "nudged", xRef: 0,
+            trail: false, plotKind: null, fallResetMs: 2000, periodicResetMs: 0,
+            fallLimitDeg: 32, traceHz: TRACE_HZ
+        }, opt);
+        this.p = { ...PLANT };
+        this.ctrl = new Controller(this.p);
+        this.rig = new SensorRig({ ...SENSORS });
+        this.ekf = new Ekf(this.p, { ...EKF_CFG });
+        this.mode = this.o.mode;
+        this.feedback = this.o.feedback;
+        this.xRef = this.o.xRef;
+        this.traceA = new Ring(420); this.traceB = new Ring(420);
+        this.trail = []; this.trailMax = 110;
+        this.running = !REDUCED;
+        this.visible = true;
+        this.reset();
+    }
+
+    reset() {
+        this.state = { ...PRESETS[this.o.preset] };
+        this.ctrl.reset();
+        this.rig.reset();
+        this.force = 0; this.thetaRef = 0; this.time = 0;
+        this.physAcc = 0; this.ctrlAcc = 0; this.traceAcc = 0;
+        this.fell = false; this.fellAt = 0;
+        this.traceA.clear(); this.traceB.clear(); this.trail.length = 0;
+        this.xRef = this.o.xRef;
+        const dt = 1 / CTRL_HZ;
+        this.z = this.rig.sample(this.state, this.p, 0, dt);
+        this.ekf.reset({ x: this.z.encoderX, v: 0, theta: this.z.accelTilt, omega: 0 }, 0);
+        this.est = this.ekf.state();
+        this.rawV = 0; this.rawPrevX = this.z.encoderX; this.rawPrimed = false;
+        this.seen = { ...this.state };
+        this.phase = this.mode === "off" ? "KAPALI" : "—";
+        this.lastErrDeg = 0;
+    }
+
+    setMode(m) { if (m !== this.mode) { this.mode = m; this.reset(); } }
+    setFeedback(f) { if (f !== this.feedback) { this.feedback = f; this.reset(); } }
+
+    rawFeedback(z, dt) {
+        if (!this.rawPrimed) { this.rawPrevX = z.encoderX; this.rawPrimed = true; }
+        const diff = (z.encoderX - this.rawPrevX) / dt;
+        this.rawPrevX = z.encoderX;
+        const tau = 1 / (2 * PI * 20);
+        this.rawV += (dt / (tau + dt)) * (diff - this.rawV);
+        return { x: z.encoderX, v: this.rawV, theta: z.accelTilt, omega: z.gyroRate };
+    }
+
+    advance(realDt) {
+        if (!this.running || !this.visible) return;
+        const physDt = 1 / PHYS_HZ, ctrlDt = 1 / CTRL_HZ;
+        this.physAcc += clamp(realDt, 0, 0.05);
+
+        while (this.physAcc >= physDt) {
+            this.ctrlAcc += physDt;
+            if (this.ctrlAcc >= ctrlDt) {
+                this.ctrlAcc -= ctrlDt;
+                const applied = clamp(this.force, -this.p.maxForce, this.p.maxForce);
+                this.z = this.rig.sample(this.state, this.p, applied, ctrlDt);
+                this.ekf.update(this.z, this.force, ctrlDt);
+                this.est = this.ekf.state();
+                const raw = this.rawFeedback(this.z, ctrlDt);
+                this.seen = this.feedback === "truth" ? this.state : this.feedback === "raw" ? raw : this.est;
+                const out = this.ctrl.update(this.seen, this.xRef, ctrlDt, this.mode);
+                this.force = out.force; this.thetaRef = out.thetaRef; this.phase = out.phase;
+                this.lastErrDeg = wrapPi(this.seen.theta - this.state.theta) * RAD;
+            }
+            this.state = plantStep(this.state, this.p, this.force, physDt, 0);
+
+            this.traceAcc += physDt;
+            if (this.traceAcc >= 1 / this.o.traceHz) {
+                this.traceAcc -= 1 / this.o.traceHz;
+                if (this.o.plotKind === "cart") { this.traceA.push(this.state.x); this.traceB.push(this.xRef); }
+                else if (this.o.plotKind === "angleError") { this.traceA.push(this.lastErrDeg); this.traceB.push(0); }
+                else if (this.o.plotKind === "bias") { this.traceA.push(this.ekf.bias() * RAD); this.traceB.push(this.rig.bias * RAD); }
+            }
+            this.physAcc -= physDt;
+            this.time += physDt;
+        }
+
+        if (this.o.trail) {
+            const l = this.p.poleLength;
+            this.trail.push({ x: this.state.x + l * Math.sin(this.state.theta), y: l * Math.cos(this.state.theta) });
+            if (this.trail.length > this.trailMax) this.trail.shift();
+        }
+
+        if (this.mode === "balance" || this.mode === "swingup") {
+            const off = Math.abs(wrapPi(this.state.theta)) * RAD;
+            if (!this.fell && this.mode === "balance" && off > this.o.fallLimitDeg) { this.fell = true; this.fellAt = this.time; }
+        }
+        if (this.fell && this.o.fallResetMs > 0 && this.time - this.fellAt > this.o.fallResetMs / 1000) this.reset();
+        if (this.o.periodicResetMs > 0 && this.time > this.o.periodicResetMs / 1000) this.reset();
+    }
+}
+
+/* ---------------- Düzenek çizimi ---------------- */
+function drawRig(cv, sim) {
+    const { ctx, w, h } = fitCanvas(cv);
+    const c = palette(), p = sim.p, s = sim.state;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = c.surface; ctx.fillRect(0, 0, w, h);
+
+    const pad = 16;
+    const ppmW = (w - pad * 2) / (2 * p.trackHalf + 0.5);
+    const ppmH = (h * 0.40) / p.poleLength;
+    const ppm = Math.min(ppmW, ppmH);
+    const cx = w / 2, cy = h * 0.56;
+    const X = (m) => cx + m * ppm;
+    const Y = (m) => cy - m * ppm;
+
+    // ray ve uç durdurucular
+    ctx.strokeStyle = c.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(-p.trackHalf), cy); ctx.lineTo(X(p.trackHalf), cy); ctx.stroke();
+    ctx.strokeStyle = c.ink3; ctx.lineWidth = 2;
+    for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(X(side * p.trackHalf), cy - 9); ctx.lineTo(X(side * p.trackHalf), cy + 9); ctx.stroke();
+    }
+
+    // hedef
+    if (sim.mode !== "off") {
+        ctx.fillStyle = c.accent;
+        ctx.beginPath();
+        ctx.moveTo(X(sim.xRef), cy + 7); ctx.lineTo(X(sim.xRef) - 5, cy + 17); ctx.lineTo(X(sim.xRef) + 5, cy + 17);
+        ctx.closePath(); ctx.fill();
+    }
+
+    // iz
+    if (sim.o.trail && sim.trail.length > 1) {
+        ctx.strokeStyle = c.lineSoft; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        sim.trail.forEach((pt, i) => (i ? ctx.lineTo(X(pt.x), Y(pt.y)) : ctx.moveTo(X(pt.x), Y(pt.y))));
+        ctx.stroke();
+    }
+
+    // kuvvet oku
+    if (Math.abs(sim.force) > 0.05 && sim.mode !== "off") {
+        const len = (sim.force / p.maxForce) * 46;
+        const y = cy + 30;
+        ctx.strokeStyle = Math.abs(sim.force) >= p.maxForce * 0.99 ? c.bad : c.ink3;
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(s.x), y); ctx.lineTo(X(s.x) + len, y); ctx.stroke();
+        ctx.beginPath();
+        const d = Math.sign(len);
+        ctx.moveTo(X(s.x) + len, y); ctx.lineTo(X(s.x) + len - 5 * d, y - 4); ctx.lineTo(X(s.x) + len - 5 * d, y + 4);
+        ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+    }
+
+    // çubuk
+    const tipX = X(s.x + p.poleLength * Math.sin(s.theta));
+    const tipY = Y(p.poleLength * Math.cos(s.theta));
+    const upright = Math.abs(wrapPi(s.theta)) * RAD < 25;
+    ctx.strokeStyle = sim.fell ? c.bad : upright ? c.accent : c.ink2;
+    ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(X(s.x), cy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath(); ctx.arc(tipX, tipY, 5, 0, 2 * PI); ctx.fill();
+
+    // araba
+    const cw = Math.max(26, ppm * 0.22), ch = 15;
+    ctx.fillStyle = c.ink2;
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(X(s.x) - cw / 2, cy - ch / 2, cw, ch, 3); ctx.fill(); }
+    else ctx.fillRect(X(s.x) - cw / 2, cy - ch / 2, cw, ch);
+    ctx.fillStyle = c.surface2;
+    for (const o of [-cw / 3.2, cw / 3.2]) { ctx.beginPath(); ctx.arc(X(s.x) + o, cy + ch / 2, 3.2, 0, 2 * PI); ctx.fill(); }
+
+    // okuma
+    ctx.font = "500 11px ui-monospace, Menlo, monospace";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = sim.fell ? c.bad : c.ink3;
+    ctx.fillText(sim.fell ? "DÜŞTÜ" : sim.phase, 10, 9);
+    ctx.fillStyle = c.ink3;
+    ctx.fillText(`açı ${(wrapPi(s.theta) * RAD).toFixed(1).padStart(6)}°`, 10, 25);
+    ctx.fillText(`araba ${s.x.toFixed(2).padStart(6)} m`, 10, 40);
+    if (!sim.running) {
+        ctx.fillStyle = c.ink3;
+        ctx.textAlign = "right"; ctx.fillText("duraklatıldı", w - 10, 9); ctx.textAlign = "left";
+    }
+}
+
+/* ---------------- Grafik çizimi ---------------- */
+function drawPlot(cv, sim, label, unit, floor, refLabel) {
+    const { ctx, w, h } = fitCanvas(cv);
+    const c = palette();
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = c.surface; ctx.fillRect(0, 0, w, h);
+
+    const padL = 8, padR = 8, padT = 20, padB = 8;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    const range = Math.max(sim.traceA.peak(floor), sim.traceB.peak(floor), floor);
+    const Y = (v) => padT + ih / 2 - (v / range) * (ih / 2);
+
+    ctx.strokeStyle = c.lineSoft; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(w - padR, Y(0)); ctx.stroke();
+
+    const series = (ring, color, dash, width) => {
+        if (ring.filled < 2) return;
+        ctx.save();
+        ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath();
+        for (let i = 0; i < ring.filled; i++) {
+            const x = padL + (i / (ring.n - 1)) * iw;
+            const y = Y(ring.at(i));
+            i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke(); ctx.restore();
+    };
+    series(sim.traceB, c.ink3, [4, 3], 1);
+    series(sim.traceA, sim.fell ? c.bad : c.accent, [], 1.8);
+
+    ctx.font = "500 11px ui-monospace, Menlo, monospace";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = c.ink3;
+    const now = sim.traceA.filled ? sim.traceA.at(sim.traceA.filled - 1) : 0;
+    ctx.fillText(`${label}  ${now >= 0 ? "+" : ""}${now.toFixed(3)} ${unit}`, padL + 2, 5);
+    if (refLabel) {
+        ctx.textAlign = "right";
+        ctx.fillText(refLabel, w - padR - 2, 5);
+        ctx.textAlign = "left";
+    }
+}
+
+/* ---------------- Kurulum ---------------- */
+const sims = {};
+const views = [];
+
+function addSim(name, opt, screenId, plotOpt) {
+    const sim = new Sim(opt);
+    sims[name] = sim;
+    const screen = screenId ? document.getElementById(screenId) : null;
+    if (screen) {
+        sim.canvas = screen;
+        views.push({ sim, draw: () => drawRig(screen, sim), el: screen });
+        screen.style.cursor = "pointer";
+        screen.addEventListener("click", (e) => {
+            if (sim.mode === "off") return;
+            const r = screen.getBoundingClientRect();
+            const p = sim.p;
+            const ppm = Math.min((r.width - 32) / (2 * p.trackHalf + 0.5), (Number(screen.getAttribute("height")) * 0.40) / p.poleLength);
+            const mx = (e.clientX - r.left - r.width / 2) / ppm;
+            sim.xRef = clamp(mx, -p.trackHalf + 0.3, p.trackHalf - 0.3);
+        });
+    }
+    if (plotOpt) {
+        const pc = document.getElementById(plotOpt.id);
+        if (pc) views.push({ sim, draw: () => drawPlot(pc, sim, plotOpt.label, plotOpt.unit, plotOpt.floor, plotOpt.ref), el: pc });
+    }
+    return sim;
+}
+
+addSim("hero", { mode: "balance", feedback: "ekf", preset: "nudged", trail: false, fallResetMs: 1800 }, "sim-hero");
+addSim("off", { mode: "off", feedback: "truth", preset: "nudged", periodicResetMs: 7000, fallResetMs: 0 }, "sim-off");
+addSim("cascade", { mode: "balance", feedback: "ekf", preset: "balanced", plotKind: "cart", fallResetMs: 1800 },
+    "sim-cascade", { id: "plot-cascade", label: "araba", unit: "m", floor: 1.1, ref: "kesikli: hedef" });
+addSim("swing", { mode: "swingup", feedback: "ekf", preset: "hanging", trail: true, fallResetMs: 0 }, "sim-swing");
+addSim("sense", { mode: "balance", feedback: "ekf", preset: "nudged", plotKind: "angleError", fallResetMs: 2200 },
+    "sim-sense", { id: "plot-sense", label: "açı hatası", unit: "°", floor: 0.6 });
+addSim("bias", { mode: "balance", feedback: "ekf", preset: "balanced", plotKind: "bias", fallResetMs: 2000, traceHz: 20 },
+    null, { id: "plot-bias", label: "tahmin", unit: "°/s", floor: 3.0, ref: "kesikli: gerçek" });
+
+/* Her tezgaha oynat/duraklat ekle */
+document.querySelectorAll(".rig").forEach((rig) => {
+    const bar = rig.querySelector(".rig__bar");
+    const screen = rig.querySelector("canvas");
+    if (!bar || !screen) return;
+    const entry = views.find((v) => v.el === screen);
+    if (!entry) return;
+    if (bar.querySelector('[data-act="play"], [data-play]')) return;
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.dataset.play = "1";
+    b.setAttribute("aria-pressed", String(entry.sim.running));
+    b.textContent = entry.sim.running ? "Duraklat" : "Oynat";
+    b.addEventListener("click", () => {
+        entry.sim.running = !entry.sim.running;
+        b.setAttribute("aria-pressed", String(entry.sim.running));
+        b.textContent = entry.sim.running ? "Duraklat" : "Oynat";
+    });
+    bar.appendChild(b);
+});
+
+/* Düğmeler */
+document.querySelectorAll("[data-act]").forEach((btn) => {
+    const act = btn.dataset.act;
+    const sim = sims[btn.dataset.sim];
+    if (!sim && act !== "play") return;
+
+    if (act === "play" && sim) {
+        btn.addEventListener("click", () => {
+            sim.running = !sim.running;
+            btn.setAttribute("aria-pressed", String(sim.running));
+            btn.textContent = sim.running ? "Duraklat" : "Oynat";
+        });
+        btn.setAttribute("aria-pressed", String(sim.running));
+        btn.textContent = sim.running ? "Duraklat" : "Oynat";
+        return;
+    }
+    btn.addEventListener("click", () => {
+        if (act === "reset") sim.reset();
+        else if (act === "nudge-left") sim.state.omega -= 1.6;
+        else if (act === "nudge-right") sim.state.omega += 1.6;
+        else if (act === "target") sim.xRef = Number(btn.dataset.target);
+        else if (act === "mode") {
+            sim.setMode(btn.dataset.mode);
+            btn.parentElement.querySelectorAll("[data-act='mode']").forEach((o) =>
+                o.setAttribute("aria-pressed", String(o === btn)));
+        } else if (act === "feedback") {
+            const map = { truth: "truth", raw: "raw", ekf: "ekf" };
+            sim.setFeedback(map[btn.dataset.feedback]);
+            btn.parentElement.querySelectorAll("[data-act='feedback']").forEach((o) =>
+                o.setAttribute("aria-pressed", String(o === btn)));
+        }
+    });
+});
+
+/* Sensör bölümü notu */
+const noteSense = document.getElementById("note-sense");
+const NOTE_TEXT = {
+    truth: "Gerçek durum: hiçbir ölçüm hatası yok. Hiçbir donanım bunu veremez — ölçüt olarak burada.",
+    ekf: "Filtre: aynı sensörler, Kalman filtresinden geçmiş. Üçünden tek gerçekçi olan bu.",
+    raw: "Ham sensör: ivmeölçer eğimi açı olarak, jiroskop kaymasıyla birlikte doğrudan bağlı. Düşmesini bekle."
+};
+
+/* Görünürlüğe göre durdur */
+if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+            const v = views.find((x) => x.el === e.target);
+            if (v) v.sim.visible = e.isIntersecting;
+        });
+    }, { rootMargin: "120px" });
+    views.forEach((v) => io.observe(v.el));
+}
+const biasPlot = document.getElementById("plot-bias");
+if (biasPlot && "IntersectionObserver" in window) {
+    new IntersectionObserver((es) => es.forEach((e) => { sims.bias.visible = e.isIntersecting; }), { rootMargin: "120px" })
+        .observe(biasPlot);
+}
+
+/* ---------------- İvmeölçer gösterimi ---------------- */
+const accelA = document.getElementById("accel-a");
+const accelT = document.getElementById("accel-t");
+const accelAVal = document.getElementById("accel-a-val");
+const accelTVal = document.getElementById("accel-t-val");
+const accelCv = document.getElementById("widget-accel");
+
+function drawAccelWidget() {
+    if (!accelCv) return;
+    const { ctx, w, h } = fitCanvas(accelCv);
+    const c = palette();
+    const a = Number(accelA.value), thetaDeg = Number(accelT.value), theta = thetaDeg * DEG;
+    const g = PLANT.gravity;
+
+    // Çubuk dönmüyorken (omega = 0, alpha = 0) ivmeölçerin okuduğu eğim.
+    const st = Math.sin(theta), ct = Math.cos(theta);
+    const fx = a, fy = g;
+    const read = Math.atan2(-(fx * ct - fy * st), fx * st + fy * ct);
+    const readDeg = read * RAD;
+
+    accelAVal.textContent = a.toFixed(1) + " m/s²";
+    accelTVal.textContent = thetaDeg.toFixed(1) + "°";
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = c.surface; ctx.fillRect(0, 0, w, h);
+
+    const cx = w * 0.30, cy = h * 0.76, L = Math.min(h * 0.52, w * 0.30);
+    // çubuk
+    ctx.strokeStyle = c.accent; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + L * st, cy - L * ct); ctx.stroke();
+    // zemin
+    ctx.strokeStyle = c.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - L * 0.8, cy); ctx.lineTo(cx + L * 0.8, cy); ctx.stroke();
+    // dikey referans
+    ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = c.ink3;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - L); ctx.stroke(); ctx.restore();
+
+    // IMU noktası: çubuğun orta noktası
+    const ix = cx + (L / 2) * st, iy = cy - (L / 2) * ct;
+    const scale = (L * 0.8) / g;
+    const arrow = (dx, dy, color, label) => {
+        const ex = ix + dx * scale, ey = iy - dy * scale;
+        ctx.strokeStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ex, ey); ctx.stroke();
+        const ang = Math.atan2(ey - iy, ex - ix);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - 7 * Math.cos(ang - 0.4), ey - 7 * Math.sin(ang - 0.4));
+        ctx.lineTo(ex - 7 * Math.cos(ang + 0.4), ey - 7 * Math.sin(ang + 0.4));
+        ctx.closePath(); ctx.fill();
+        if (label) {
+            ctx.font = "500 10px ui-monospace, Menlo, monospace";
+            ctx.fillText(label, ex + 5, ey - 2);
+        }
+    };
+    // yerçekimi aşağı, ivmenin tepkisi ters yöne, toplam = ivmeölçerin "aşağı"sı
+    arrow(0, -g, c.ink3, "g");
+    if (Math.abs(a) > 0.05) arrow(-a, 0, c.warn, "−a");
+    arrow(-a, -g, c.bad, null);
+    ctx.fillStyle = c.ink2;
+    ctx.beginPath(); ctx.arc(ix, iy, 4, 0, 2 * PI); ctx.fill();
+
+    // sayılar
+    const bx = w * 0.60;
+    ctx.textBaseline = "top";
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.fillStyle = c.ink3; ctx.fillText("GERÇEK AÇI", bx, h * 0.14);
+    ctx.font = "500 24px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = c.ink; ctx.fillText(thetaDeg.toFixed(1) + "°", bx, h * 0.14 + 14);
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.fillStyle = c.ink3; ctx.fillText("İVMEÖLÇER NE SANIYOR", bx, h * 0.46);
+    ctx.font = "500 24px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = Math.abs(readDeg - thetaDeg) > 2 ? c.bad : c.ink;
+    ctx.fillText(readDeg.toFixed(1) + "°", bx, h * 0.46 + 14);
+    ctx.font = "500 11px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = c.ink3;
+    ctx.fillText(`hata ${(readDeg - thetaDeg >= 0 ? "+" : "")}${(readDeg - thetaDeg).toFixed(1)}°`, bx, h * 0.78);
+}
+if (accelA && accelT) {
+    accelA.addEventListener("input", drawAccelWidget);
+    accelT.addEventListener("input", drawAccelWidget);
+}
+
+/* ---------------- Ana döngü ---------------- */
+let last = performance.now();
+function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const seen = new Set();
+    for (const v of views) {
+        if (!seen.has(v.sim)) { v.sim.advance(dt); seen.add(v.sim); }
+    }
+    if (!seen.has(sims.bias)) sims.bias.advance(dt);
+    for (const v of views) if (v.sim.visible) v.draw();
+    if (noteSense) {
+        const t = NOTE_TEXT[sims.sense.feedback];
+        if (noteSense.textContent !== t) noteSense.textContent = t;
+    }
+    requestAnimationFrame(frame);
+}
+
+function redrawAll() {
+    PAL = null;
+    for (const v of views) v.draw();
+    drawAccelWidget();
+}
+window.addEventListener("resize", redrawAll);
+
+drawAccelWidget();
+redrawAll();
+requestAnimationFrame(frame);
+</script>
+
+<script>
+"use strict";
+/* Matematik katmanı: KaTeX'i MathML'e render ediyoruz, böylece dış stil
+   dosyası veya font gerekmiyor. Gelmezse data-tex'in yanındaki düz metin
+   yedeği görünür kalıyor. */
+(function () {
+    const root = document.documentElement;
+    const btn = document.getElementById("math-toggle");
+    let on = true;
+    try { if (localStorage.getItem("ip-math") === "off") on = false; } catch (e) { /* özel pencere */ }
+
+    function apply() {
+        root.dataset.math = on ? "on" : "off";
+        if (!btn) return;
+        btn.setAttribute("aria-pressed", String(on));
+        btn.textContent = on ? "Matematiği gizle" : "Matematiği göster";
+    }
+    apply();
+    if (btn) {
+        btn.addEventListener("click", () => {
+            on = !on;
+            apply();
+            try { localStorage.setItem("ip-math", on ? "on" : "off"); } catch (e) { /* yoksay */ }
+        });
+    }
+
+    function render() {
+        if (!window.katex) return;
+        document.querySelectorAll("[data-tex]").forEach((el) => {
+            const tex = el.getAttribute("data-tex");
+            try {
+                el.innerHTML = window.katex.renderToString(tex, {
+                    output: "mathml",
+                    displayMode: el.hasAttribute("data-display"),
+                    throwOnError: false
+                });
+                el.removeAttribute("data-tex");
+            } catch (e) { /* düz metin yedeği kalsın */ }
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
+    else render();
+    setTimeout(render, 1200);
+    setTimeout(render, 4000);
+})();
+</script>
