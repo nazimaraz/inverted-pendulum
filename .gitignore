@@ -1,0 +1,9 @@
+build/
+build-*/
+cmake-build-*/
+compile_commands.json
+.cache/
+.idea/
+.vscode/
+imgui.ini
+.DS_Store

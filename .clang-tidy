@@ -1,0 +1,78 @@
+Checks: >
+  clang-analyzer-*,
+  bugprone-*,
+  cppcoreguidelines-*,
+  performance-*,
+  portability-*,
+  cert-*,
+  misc-*,
+  modernize-*,
+  readability-*,
+  -fuchsia-*,
+  -hicpp-*,
+  -google-*,
+  -*-use-trailing-return-type,
+  -*-braces-around-statements,
+  -*-avoid-do-while,
+  -*-pro-type-reinterpret-cast,
+  -*-implicit-widening-of-multiplication-result,
+  -*-pro-bounds-pointer-arithmetic,
+  -*-math-missing-parentheses,
+  -*-implicit-bool-conversion,
+  -*-pro-type-const-cast,
+  -*-qualified-auto,
+  -*-avoid-c-arrays,
+  -*-uppercase-literal-suffix,
+  -*-pro-bounds-array-to-pointer-decay,
+  -*-owning-memory,
+  -*-easily-swappable-parameters,
+  -*-identifier-length,
+  -*-function-cognitive-complexity,
+  -*-avoid-const-or-ref-data-members,
+  -*-use-designated-initializers,
+  -*-avoid-magic-numbers,
+  -*-magic-numbers,
+  -*-throwing-static-initialization,
+  -*-pro-type-union-access,
+  -*-err58-cpp,
+  -*-include-cleaner,
+  -*-avoid-pragma-once,
+  -*-non-private-member-variables-in-classes,
+  -*-pro-bounds-avoid-unchecked-container-access,
+  -*-init-variables,
+  -*-pro-type-vararg,
+  -*-signed-bitwise,
+  -*-trailing-comma,
+  -*-pro-bounds-constant-array-index,
+  -*-redundant-parentheses,
+  -*-exception-escape,
+  -*-multi-level-implicit-pointer-conversion
+
+CheckOptions:
+  misc-include-cleaner.UnusedIncludes: true
+  misc-include-cleaner.MissingIncludes: true
+  misc-include-cleaner.IgnoreHeaders: 'Windows\.h|gtest/.*|gmock/.*'
+  modernize-deprecated-headers.CheckHeaderFile: true
+  cppcoreguidelines-pro-type-member-init.IgnorePOD: false
+  cppcoreguidelines-pro-type-member-init.IgnoreArrays: false
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TypedefCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.MethodCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.EnumConstantCase: lower_case
+  readability-identifier-naming.ConstexprVariableCase: lower_case
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+
+HeaderFilterRegex: '.*/source/.*'
+FormatStyle: file
